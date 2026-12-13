@@ -47,14 +47,28 @@
       height: 100% !important;
       flex: 1;
     }
-    details > summary {
-      list-style: none;
+    /* Slide Tabs */
+    .tab-viewport {
+      overflow: hidden;
+      width: 100%;
     }
-    details > summary::-webkit-details-marker {
-      display: none;
+    .tab-track {
+      display: flex;
+      align-items: flex-start;
+      width: 200%;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
     }
-    details[open] .chevron-icon {
-      transform: rotate(180deg);
+    .tab-panel {
+      width: 50%;
+      flex-shrink: 0;
+    }
+    .tab-panel.collapsed-panel {
+      height: 0;
+      overflow: hidden;
+    }
+    .tab-indicator {
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
     }
   </style>
 </head>
@@ -65,292 +79,324 @@
   <!-- Fullscreen Backdrop -->
   <div id="mapBackdrop" class="fixed inset-0 z-40 hidden bg-slate-900/60 backdrop-blur-sm"></div>
 
-  <!-- Compact Header -->
+  <!-- Compact Header + Slide Tab Bar -->
   <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-    <div class="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-2.5 sm:px-6">
-      <div class="flex min-w-0 items-center gap-2.5">
-        <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
-          <i data-lucide="fuel" class="h-4 w-4"></i>
+    <div class="mx-auto max-w-3xl px-4 pt-2.5 sm:px-6">
+      <div class="flex items-center justify-between gap-2 pb-2.5">
+        <div class="flex min-w-0 items-center gap-2.5">
+          <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
+            <i data-lucide="fuel" class="h-4 w-4"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 class="truncate text-sm font-bold tracking-tight text-slate-900 sm:text-base">울진사랑 주유 계산기</h1>
+            <p id="lastSyncBadge" class="truncate text-[11px] text-slate-500">실시간 데이터 불러오는 중...</p>
+          </div>
         </div>
-        <div class="min-w-0">
-          <h1 class="truncate text-sm font-bold tracking-tight text-slate-900 sm:text-base">울진사랑 주유 계산기</h1>
-          <p id="lastSyncBadge" class="truncate text-[11px] text-slate-500">실시간 데이터 불러오는 중...</p>
+        <div class="flex shrink-0 items-center gap-1.5">
+          <button id="btnRefreshData" type="button" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50" title="최신 데이터 다시 불러오기">
+            <i data-lucide="refresh-cw" class="h-3.5 w-3.5 text-emerald-600"></i>
+            <span class="hidden sm:inline">새로고침</span>
+          </button>
+          <button id="btnResetAll" type="button" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50" title="내 설정 초기화">
+            <i data-lucide="rotate-ccw" class="h-3.5 w-3.5"></i>
+            <span class="hidden sm:inline">초기화</span>
+          </button>
         </div>
       </div>
-      <div class="flex shrink-0 items-center gap-1.5">
-        <button id="btnRefreshData" type="button" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50" title="최신 유가·가맹점 데이터 다시 불러오기">
-          <i data-lucide="refresh-cw" class="h-3.5 w-3.5 text-emerald-600"></i>
-          <span class="hidden sm:inline">새로고침</span>
+
+      <!-- 2-Tab Bar -->
+      <div class="relative grid grid-cols-2 border-t border-slate-100">
+        <button id="tabBtn0" type="button" class="flex items-center justify-center gap-1.5 py-2.5 text-xs font-bold text-emerald-700 sm:text-sm">
+          <i data-lucide="map-pinned" class="h-4 w-4"></i>
+          <span>주유소 · 지도</span>
         </button>
-        <button id="btnResetAll" type="button" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50" title="내 설정 초기화">
-          <i data-lucide="rotate-ccw" class="h-3.5 w-3.5"></i>
-          <span class="hidden sm:inline">초기화</span>
+        <button id="tabBtn1" type="button" class="flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium text-slate-500 hover:text-slate-800 sm:text-sm">
+          <i data-lucide="sliders-horizontal" class="h-4 w-4"></i>
+          <span>출발 · 주유 · 카드 설정</span>
         </button>
+        <div id="tabIndicator" class="tab-indicator pointer-events-none absolute bottom-0 left-0 h-0.5 w-1/2 bg-emerald-600"></div>
       </div>
     </div>
   </header>
 
-  <!-- Main Layout -->
-  <main class="mx-auto max-w-7xl px-4 py-4 sm:px-6">
-    <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
-      <!-- Left Panel: 사용 빈도순 배치 (자주 쓰는 조작 상단 -> 드물게 바꾸는 내 차/카드 설정 하단 접힘) -->
-      <aside class="space-y-3 lg:col-span-4">
-        <!-- [높은 빈도 1] 지금 출발 위치 -->
-        <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div class="mb-2.5 flex items-center justify-between">
-            <h2 class="flex items-center gap-1.5 text-sm font-bold text-slate-800">
-              <i data-lucide="map-pin" class="h-4 w-4 text-emerald-600"></i>
-              <span>출발 위치</span>
-            </h2>
-            <button id="btnUseGps" type="button" class="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">
-              <i data-lucide="crosshair" class="h-3.5 w-3.5"></i>
-              <span>내 GPS</span>
-            </button>
-          </div>
-          <select id="originPreset" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none">
-            <option value="bugu">북면 부구리 (울진북로 인근)</option>
-            <option value="gomok">북면 고목리</option>
-            <option value="hujeong">죽변면 후정리</option>
-            <option value="bongpyeong">죽변면 봉평리</option>
-            <option value="onyang">울진읍 온양리</option>
-            <option value="uljin_center">울진읍 중심 (울진군청 인근)</option>
-            <option value="custom" disabled>지도 클릭 / GPS 직접 지정</option>
-          </select>
-          <p id="originCoordsText" class="mt-1.5 text-[11px] text-slate-500">지도를 클릭해도 출발지가 바로 바뀝니다.</p>
-        </section>
+  <!-- Main Slide Content -->
+  <main class="mx-auto max-w-3xl px-4 py-4 sm:px-6">
+    <!-- Quick Active Condition Bar (Tap to jump to Tab 2) -->
+    <button id="btnQuickSettingsBar" type="button" class="mb-3.5 flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-left text-xs shadow-sm transition-colors hover:border-emerald-300 hover:bg-emerald-50/40">
+      <div class="flex min-w-0 items-center gap-1.5">
+        <i data-lucide="car" class="h-3.5 w-3.5 shrink-0 text-emerald-600"></i>
+        <span id="quickSummaryText" class="truncate font-medium text-slate-700">북면 부구리 · 휘발유 50L · 왕복 · 13.5km/L · 캐시백 12%</span>
+      </div>
+      <span class="shrink-0 text-[11px] font-semibold text-emerald-700">설정 변경 →</span>
+    </button>
 
-        <!-- [높은 빈도 2] 오늘 주유 조건 (주유량 + 왕복/편도 + 가능 필터) -->
-        <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div class="mb-2.5 flex items-center justify-between">
-            <h2 class="flex items-center gap-1.5 text-sm font-bold text-slate-800">
-              <i data-lucide="droplet" class="h-4 w-4 text-emerald-600"></i>
-              <span>오늘 주유 조건</span>
-            </h2>
-            <div class="flex gap-2 text-xs">
-              <label class="inline-flex cursor-pointer items-center gap-1 font-medium text-slate-700">
-                <input id="modeLiters" type="radio" name="refuelMode" value="liters" checked class="accent-emerald-600" />
-                <span>리터</span>
-              </label>
-              <label class="inline-flex cursor-pointer items-center gap-1 font-medium text-slate-700">
-                <input id="modeAmount" type="radio" name="refuelMode" value="amount" class="accent-emerald-600" />
-                <span>금액</span>
-              </label>
+    <div id="tabViewport" class="tab-viewport">
+      <div id="tabTrack" class="tab-track">
+        <!-- ================= TAB 1: 주유소 · 지도 ================= -->
+        <div id="tabPanel0" class="tab-panel space-y-3.5">
+          <!-- 1. 총지출 가장 낮은 1곳 -->
+          <section id="cheapestHighlight" class="rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm">
+            <div class="mb-2 flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                <i data-lucide="award" class="h-3 w-3"></i>
+                <span>총지출 최저 1곳</span>
+              </span>
+              <span id="cheapestStatusBadge" class="rounded-full border px-2 py-0.5 text-[11px] font-semibold">-</span>
             </div>
-          </div>
+            <div id="cheapestCardBody" class="cursor-pointer"></div>
+          </section>
 
-          <!-- 리터 기준 -->
-          <div id="litersControl" class="mb-3 space-y-2">
-            <div class="flex flex-wrap gap-1.5">
-              <button type="button" class="liter-preset rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-emerald-500 hover:bg-emerald-50" data-liters="30">30L</button>
-              <button type="button" class="liter-preset rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-emerald-500 hover:bg-emerald-50" data-liters="40">40L</button>
-              <button type="button" class="liter-preset rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-emerald-500 hover:bg-emerald-50" data-liters="50">50L</button>
-              <button type="button" class="liter-preset rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-emerald-500 hover:bg-emerald-50" data-liters="60">60L</button>
+          <!-- 2. 거리 가장 가까운 1곳 -->
+          <section id="nearestHighlight" class="rounded-2xl border border-blue-200 bg-white p-4 shadow-sm">
+            <div class="mb-2 flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-1 rounded-full bg-blue-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                <i data-lucide="navigation" class="h-3 w-3"></i>
+                <span>거리 최단 1곳</span>
+              </span>
+              <span id="nearestStatusBadge" class="rounded-full border px-2 py-0.5 text-[11px] font-semibold">-</span>
             </div>
-            <div class="flex items-center gap-2">
-              <input id="refuelLitersRange" type="range" min="10" max="80" step="5" value="50" class="h-2 flex-1 cursor-pointer rounded-lg bg-slate-200" />
-              <div class="flex items-center rounded-lg border border-slate-200 bg-slate-50 px-2 py-1">
-                <input id="refuelLitersInput" type="number" min="5" max="150" step="1" value="50" class="w-12 bg-transparent text-right text-sm font-bold text-slate-800 focus:outline-none" />
-                <span class="ml-1 text-xs text-slate-500">L</span>
-              </div>
-            </div>
-          </div>
+            <div id="nearestCardBody" class="cursor-pointer"></div>
+          </section>
 
-          <!-- 금액 기준 -->
-          <div id="amountControl" class="mb-3 hidden space-y-2">
-            <div class="flex flex-wrap gap-1.5">
-              <button type="button" class="amount-preset rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-emerald-500 hover:bg-emerald-50" data-amount="50000">5만 원</button>
-              <button type="button" class="amount-preset rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-emerald-500 hover:bg-emerald-50" data-amount="70000">7만 원</button>
-              <button type="button" class="amount-preset rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-emerald-500 hover:bg-emerald-50" data-amount="100000">10만 원</button>
-            </div>
-            <div class="flex items-center gap-2">
-              <input id="refuelAmountRange" type="range" min="20000" max="150000" step="10000" value="80000" class="h-2 flex-1 cursor-pointer rounded-lg bg-slate-200" />
-              <div class="flex items-center rounded-lg border border-slate-200 bg-slate-50 px-2 py-1">
-                <input id="refuelAmountInput" type="number" min="10000" max="300000" step="5000" value="80000" class="w-20 bg-transparent text-right text-sm font-bold text-slate-800 focus:outline-none" />
-                <span class="ml-1 text-xs text-slate-500">원</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- 왕복 / 편도 -->
-          <div class="mb-2.5 grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1">
-            <button id="btnRoundtrip" type="button" class="rounded-lg bg-white py-1.5 text-xs font-bold text-slate-900 shadow-sm">왕복 이동 (×2)</button>
-            <button id="btnOneway" type="button" class="rounded-lg py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900">편도 경유 (×1)</button>
-          </div>
-
-          <!-- 30억 이하만 보기 -->
-          <label class="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-            <span class="text-xs font-medium text-slate-700">울진사랑카드 가능(30억 이하)만 보기</span>
-            <input id="onlyEligibleToggle" type="checkbox" class="h-4 w-4 accent-emerald-600" />
-          </label>
-        </section>
-
-        <!-- [낮은 빈도] 내 차량 · 울진사랑카드 고정 설정 (접이식, 자동 저장) -->
-        <details id="myVehicleSettings" class="rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <summary class="flex cursor-pointer items-center justify-between gap-2 px-4 py-3 select-none">
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5 text-sm font-bold text-slate-800">
-                <i data-lucide="sliders-horizontal" class="h-4 w-4 text-slate-500"></i>
-                <span>내 차량 · 카드 설정</span>
-              </div>
-              <p id="settingsSummaryText" class="mt-0.5 truncate text-[11px] font-medium text-emerald-700">휘발유 · 13.5km/L · 캐시백 12% · 한도 100만</p>
-            </div>
-            <i data-lucide="chevron-down" class="chevron-icon h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200"></i>
-          </summary>
-
-          <div class="space-y-4 border-t border-slate-100 px-4 pb-4 pt-3">
-            <!-- 유종 -->
-            <div>
-              <span class="mb-1.5 block text-xs font-semibold text-slate-600">내 차 유종</span>
-              <div class="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1">
-                <button id="btnGasoline" type="button" class="rounded-lg bg-white py-1.5 text-xs font-bold text-slate-900 shadow-sm">휘발유</button>
-                <button id="btnDiesel" type="button" class="rounded-lg py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900">경유</button>
-              </div>
-            </div>
-
-            <!-- 실연비 -->
-            <div>
-              <div class="mb-1.5 flex items-center justify-between">
-                <span class="text-xs font-semibold text-slate-600">내 차 실연비</span>
-                <span id="fuelEcoBadge" class="text-xs font-bold text-emerald-700">13.5 km/L</span>
-              </div>
+          <!-- 3. 카카오맵 -->
+          <section id="mapCard" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-3.5 py-2.5">
               <div class="flex items-center gap-2">
-                <input id="fuelEcoRange" type="range" min="5" max="30" step="0.5" value="13.5" class="h-2 flex-1 cursor-pointer rounded-lg bg-slate-200" />
-                <div class="flex items-center rounded-lg border border-slate-200 bg-slate-50 px-2 py-1">
-                  <input id="fuelEcoInput" type="number" min="3" max="40" step="0.1" value="13.5" class="w-14 bg-transparent text-right text-sm font-bold text-slate-800 focus:outline-none" />
-                  <span class="ml-1 text-xs text-slate-500">km/L</span>
+                <div class="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                  <i data-lucide="map" class="h-4 w-4 text-emerald-600"></i>
+                  <span>카카오맵</span>
+                </div>
+                <div class="hidden items-center gap-2 text-[11px] text-slate-500 sm:flex">
+                  <span class="inline-flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-full bg-emerald-600"></span>최저</span>
+                  <span class="inline-flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-full bg-blue-600"></span>가능</span>
+                  <span class="inline-flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-full bg-rose-600"></span>30억초과</span>
                 </div>
               </div>
-              <p class="mt-1 text-[11px] text-slate-400">도로 굴곡 계수(직선 × 1.25)로 이동 소모 유류비를 반영합니다.</p>
-            </div>
 
-            <!-- 울진사랑카드 캐시백률 -->
-            <div>
-              <div class="mb-1.5 flex items-center justify-between">
-                <span class="text-xs font-semibold text-slate-600">울진사랑카드 캐시백률</span>
-                <span id="cashbackRateBadge" class="text-xs font-bold text-blue-700">12% 적립</span>
-              </div>
-              <div class="mb-2 flex flex-wrap gap-1.5">
-                <button type="button" class="cb-preset rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-blue-500 hover:bg-blue-50" data-cb="12">기본 12%</button>
-                <button type="button" class="cb-preset rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-blue-500 hover:bg-blue-50" data-cb="17">특판 17%</button>
-                <button type="button" class="cb-preset rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-blue-500 hover:bg-blue-50" data-cb="0">미사용 0%</button>
-              </div>
-              <div class="flex items-center gap-2">
-                <input id="cashbackRange" type="range" min="0" max="20" step="1" value="12" class="h-2 flex-1 cursor-pointer rounded-lg bg-slate-200" />
-                <div class="flex items-center rounded-lg border border-slate-200 bg-slate-50 px-2 py-1">
-                  <input id="cashbackInput" type="number" min="0" max="30" step="0.5" value="12" class="w-12 bg-transparent text-right text-sm font-bold text-slate-800 focus:outline-none" />
-                  <span class="ml-1 text-xs text-slate-500">%</span>
+              <div class="flex items-center gap-1.5">
+                <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px]">
+                  <button id="btnMapRoadmap" type="button" class="rounded-md bg-white px-2.5 py-1 font-bold text-slate-900 shadow-sm">일반</button>
+                  <button id="btnMapSkyview" type="button" class="rounded-md px-2.5 py-1 font-medium text-slate-600 hover:text-slate-900">스카이뷰</button>
                 </div>
+                <button id="btnFitBounds" type="button" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50" title="전체 주유소 한눈에 보기">
+                  <i data-lucide="locate" class="h-3.5 w-3.5"></i>
+                  <span>전체</span>
+                </button>
+                <button id="btnMapExpand" type="button" class="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700">
+                  <i data-lucide="maximize-2" class="h-3.5 w-3.5"></i>
+                  <span id="btnMapExpandLabel">크게</span>
+                </button>
               </div>
             </div>
 
-            <!-- 잔여 한도 -->
-            <div>
-              <label for="remainingLimitInput" class="mb-1 block text-xs font-semibold text-slate-600">이번 달 잔여 캐시백 결제한도 (원)</label>
-              <input id="remainingLimitInput" type="number" min="0" max="2000000" step="10000" value="1000000" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-semibold text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none" />
-            </div>
-          </div>
-        </details>
-      </aside>
-
-      <!-- Right Dashboard: 결과 즉시 확인 (1위 추천 -> 지도 -> 순위 리스트) -->
-      <div class="space-y-4 lg:col-span-8">
-        <!-- 1위 최적 추천 배너 + 핵심 지표 -->
-        <section class="grid grid-cols-1 gap-3 sm:grid-cols-12">
-          <div class="flex flex-col justify-between rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-600 to-teal-700 p-4 text-white shadow-sm sm:col-span-7">
-            <div>
-              <div class="flex items-center justify-between gap-2 text-xs font-medium text-emerald-100">
-                <span>최적 추천 1위</span>
-                <span id="kpiBestBadge" class="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-semibold">가능</span>
+            <div class="relative">
+              <div id="map" style="height: 340px;" class="w-full bg-slate-100"></div>
+              <div id="mapFallback" class="absolute inset-0 hidden flex-col items-center justify-center bg-slate-100/95 p-6 text-center text-xs text-slate-600">
+                <p class="font-bold text-slate-800">카카오맵은 등록된 도메인에서 자동으로 표시됩니다.</p>
+                <p class="mt-1">GitHub Pages 주소(<strong>https://92chanuu-sys.github.io/ULJIN_FUEL/</strong>)에서 열어 주세요.</p>
               </div>
-              <p id="kpiBestName" class="mt-1 truncate text-lg font-extrabold">-</p>
-              <p id="kpiBestMeta" class="mt-0.5 text-xs text-emerald-100">-</p>
             </div>
-            <div class="mt-3 flex items-end justify-between gap-2 border-t border-white/15 pt-2.5">
+          </section>
+
+          <!-- 4. 전체 주유소 목록 -->
+          <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
               <div>
-                <span class="block text-[11px] text-emerald-100">체감 실질 단가</span>
-                <span id="kpiBestUnit" class="text-xl font-extrabold">-</span>
+                <h2 class="text-sm font-bold text-slate-900">전체 주유소 (<span id="stationCount">0</span>곳)</h2>
+                <p class="text-[11px] text-slate-500">주유소를 누르면 지도가 해당 위치로 확대 이동합니다.</p>
               </div>
-              <a id="kpiBestNavLink" href="https://map.kakao.com/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-emerald-700 shadow-sm hover:bg-emerald-50">
-                <span>바로 길찾기</span>
-                <span>↗</span>
-              </a>
+              <select id="sortSelect" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-emerald-500 focus:outline-none">
+                <option value="net">실질 총지출 낮은순</option>
+                <option value="distance">거리 가까운순</option>
+                <option value="rawPrice">표시 단가 낮은순</option>
+              </select>
             </div>
-          </div>
+            <div id="stationList" class="divide-y divide-slate-100"></div>
+          </section>
+        </div>
 
-          <div class="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:col-span-5">
-            <div>
-              <span class="text-xs font-medium text-slate-500">최단거리 주유소 대비 순이익</span>
-              <p id="kpiSavingsVsNearest" class="mt-1 text-xl font-extrabold text-emerald-600">-</p>
-              <p id="kpiDrivePenalty" class="mt-0.5 text-xs text-slate-500">-</p>
-            </div>
-            <div class="mt-3 border-t border-slate-100 pt-2.5">
-              <span class="text-[11px] text-slate-400">실질 총 지출</span>
-              <p id="kpiBestNetTotal" class="text-sm font-bold text-slate-800">-</p>
-            </div>
-          </div>
-        </section>
-
-        <!-- Kakao Map Card -->
-        <section id="mapCard" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5">
-            <div class="flex items-center gap-2">
-              <div class="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                <i data-lucide="map" class="h-4 w-4 text-emerald-600"></i>
-                <span>카카오맵 울진 주유소</span>
-              </div>
-              <div class="hidden items-center gap-2 text-[11px] text-slate-500 sm:flex">
-                <span class="inline-flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-full bg-emerald-600"></span>1위</span>
-                <span class="inline-flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-full bg-blue-600"></span>가능</span>
-                <span class="inline-flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-full bg-rose-600"></span>30억초과</span>
-              </div>
-            </div>
-
-            <div class="flex items-center gap-1.5">
-              <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px]">
-                <button id="btnMapRoadmap" type="button" class="rounded-md bg-white px-2.5 py-1 font-bold text-slate-900 shadow-sm">일반지도</button>
-                <button id="btnMapSkyview" type="button" class="rounded-md px-2.5 py-1 font-medium text-slate-600 hover:text-slate-900">스카이뷰</button>
-              </div>
-              <button id="btnFitBounds" type="button" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50" title="전체 주유소 한눈에 보기">
-                <i data-lucide="locate" class="h-3.5 w-3.5"></i>
-                <span>전체보기</span>
-              </button>
-              <button id="btnMapExpand" type="button" class="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700">
-                <i data-lucide="maximize-2" class="h-3.5 w-3.5"></i>
-                <span id="btnMapExpandLabel">크게 보기</span>
+        <!-- ================= TAB 2: 출발 · 주유 · 카드 설정 ================= -->
+        <div id="tabPanel1" class="tab-panel collapsed-panel space-y-3.5">
+          <!-- 1. 출발 위치 -->
+          <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div class="mb-2.5 flex items-center justify-between">
+              <h2 class="flex items-center gap-1.5 text-sm font-bold text-slate-800">
+                <i data-lucide="map-pin" class="h-4 w-4 text-emerald-600"></i>
+                <span>출발 위치</span>
+              </h2>
+              <button id="btnUseGps" type="button" class="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">
+                <i data-lucide="crosshair" class="h-3.5 w-3.5"></i>
+                <span>내 GPS</span>
               </button>
             </div>
-          </div>
-
-          <div class="relative">
-            <div id="map" style="height: 380px;" class="w-full bg-slate-100"></div>
-            <div id="mapFallback" class="absolute inset-0 hidden flex-col items-center justify-center bg-slate-100/95 p-6 text-center text-xs text-slate-600">
-              <p class="font-bold text-slate-800">카카오맵은 등록된 도메인에서 자동으로 표시됩니다.</p>
-              <p class="mt-1">GitHub Pages 주소(<strong>https://92chanuu-sys.github.io/ULJIN_FUEL/</strong>)에서 열어 주세요.</p>
-            </div>
-          </div>
-        </section>
-
-        <!-- Ranked Station List -->
-        <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
-            <div>
-              <h2 class="text-sm font-bold text-slate-900">실질 최저가 순위 (<span id="stationCount">0</span>곳)</h2>
-              <p class="text-xs text-slate-500">주유소를 누르면 지도가 해당 위치로 확대 이동합니다.</p>
-            </div>
-            <select id="sortSelect" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-emerald-500 focus:outline-none">
-              <option value="net">실질 총지출 낮은순</option>
-              <option value="distance">거리 가까운순</option>
-              <option value="rawPrice">표시 단가 낮은순</option>
+            <select id="originPreset" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none">
+              <option value="bugu">북면 부구리 (울진북로 인근)</option>
+              <option value="gomok">북면 고목리</option>
+              <option value="hujeong">죽변면 후정리</option>
+              <option value="bongpyeong">죽변면 봉평리</option>
+              <option value="onyang">울진읍 온양리</option>
+              <option value="uljin_center">울진읍 중심 (울진군청 인근)</option>
+              <option value="custom" disabled>지도 클릭 / GPS 직접 지정</option>
             </select>
-          </div>
-          <div id="stationList" class="divide-y divide-slate-100"></div>
-        </section>
+            <p id="originCoordsText" class="mt-1.5 text-[11px] text-slate-500">지도 탭에서 지도를 클릭해도 출발지가 바뀝니다.</p>
+          </section>
+
+          <!-- 2. 주유 조건 -->
+          <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div class="mb-2.5 flex items-center justify-between">
+              <h2 class="flex items-center gap-1.5 text-sm font-bold text-slate-800">
+                <i data-lucide="droplet" class="h-4 w-4 text-emerald-600"></i>
+                <span>주유 조건</span>
+              </h2>
+              <div class="flex gap-2.5 text-xs">
+                <label class="inline-flex cursor-pointer items-center gap-1 font-medium text-slate-700">
+                  <input id="modeLiters" type="radio" name="refuelMode" value="liters" checked class="accent-emerald-600" />
+                  <span>리터(L)</span>
+                </label>
+                <label class="inline-flex cursor-pointer items-center gap-1 font-medium text-slate-700">
+                  <input id="modeAmount" type="radio" name="refuelMode" value="amount" class="accent-emerald-600" />
+                  <span>금액(원)</span>
+                </label>
+              </div>
+            </div>
+
+            <div id="litersControl" class="mb-3 space-y-2">
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" class="liter-preset rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-emerald-500 hover:bg-emerald-50" data-liters="30">30L</button>
+                <button type="button" class="liter-preset rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-emerald-500 hover:bg-emerald-50" data-liters="40">40L</button>
+                <button type="button" class="liter-preset rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-emerald-500 hover:bg-emerald-50" data-liters="50">50L</button>
+                <button type="button" class="liter-preset rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-emerald-500 hover:bg-emerald-50" data-liters="60">60L</button>
+              </div>
+              <div class="flex items-center gap-2">
+                <input id="refuelLitersRange" type="range" min="10" max="80" step="5" value="50" class="h-2 flex-1 cursor-pointer rounded-lg bg-slate-200" />
+                <div class="flex items-center rounded-lg border border-slate-200 bg-slate-50 px-2 py-1">
+                  <input id="refuelLitersInput" type="number" min="5" max="150" step="1" value="50" class="w-12 bg-transparent text-right text-sm font-bold text-slate-800 focus:outline-none" />
+                  <span class="ml-1 text-xs text-slate-500">L</span>
+                </div>
+              </div>
+            </div>
+
+            <div id="amountControl" class="mb-3 hidden space-y-2">
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" class="amount-preset rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-emerald-500 hover:bg-emerald-50" data-amount="50000">5만 원</button>
+                <button type="button" class="amount-preset rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-emerald-500 hover:bg-emerald-50" data-amount="70000">7만 원</button>
+                <button type="button" class="amount-preset rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-emerald-500 hover:bg-emerald-50" data-amount="100000">10만 원</button>
+              </div>
+              <div class="flex items-center gap-2">
+                <input id="refuelAmountRange" type="range" min="20000" max="150000" step="10000" value="80000" class="h-2 flex-1 cursor-pointer rounded-lg bg-slate-200" />
+                <div class="flex items-center rounded-lg border border-slate-200 bg-slate-50 px-2 py-1">
+                  <input id="refuelAmountInput" type="number" min="10000" max="300000" step="5000" value="80000" class="w-20 bg-transparent text-right text-sm font-bold text-slate-800 focus:outline-none" />
+                  <span class="ml-1 text-xs text-slate-500">원</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="mb-2.5 grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1">
+              <button id="btnRoundtrip" type="button" class="rounded-lg bg-white py-1.5 text-xs font-bold text-slate-900 shadow-sm">왕복 이동 (×2)</button>
+              <button id="btnOneway" type="button" class="rounded-lg py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900">편도 경유 (×1)</button>
+            </div>
+
+            <label class="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+              <span class="text-xs font-medium text-slate-700">울진사랑카드 가능(30억 이하)만 보기</span>
+              <input id="onlyEligibleToggle" type="checkbox" class="h-4 w-4 accent-emerald-600" />
+            </label>
+          </section>
+
+          <!-- 3. 내 차량 · 울진사랑카드 설정 -->
+          <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <h2 class="mb-3 flex items-center gap-1.5 text-sm font-bold text-slate-800">
+              <i data-lucide="credit-card" class="h-4 w-4 text-emerald-600"></i>
+              <span>내 차량 · 울진사랑카드 설정</span>
+            </h2>
+
+            <div class="space-y-4">
+              <div>
+                <span class="mb-1.5 block text-xs font-semibold text-slate-600">내 차 유종</span>
+                <div class="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1">
+                  <button id="btnGasoline" type="button" class="rounded-lg bg-white py-1.5 text-xs font-bold text-slate-900 shadow-sm">휘발유</button>
+                  <button id="btnDiesel" type="button" class="rounded-lg py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900">경유</button>
+                </div>
+              </div>
+
+              <div>
+                <div class="mb-1.5 flex items-center justify-between">
+                  <span class="text-xs font-semibold text-slate-600">내 차 실연비</span>
+                  <span id="fuelEcoBadge" class="text-xs font-bold text-emerald-700">13.5 km/L</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <input id="fuelEcoRange" type="range" min="5" max="30" step="0.5" value="13.5" class="h-2 flex-1 cursor-pointer rounded-lg bg-slate-200" />
+                  <div class="flex items-center rounded-lg border border-slate-200 bg-slate-50 px-2 py-1">
+                    <input id="fuelEcoInput" type="number" min="3" max="40" step="0.1" value="13.5" class="w-14 bg-transparent text-right text-sm font-bold text-slate-800 focus:outline-none" />
+                    <span class="ml-1 text-xs text-slate-500">km/L</span>
+                  </div>
+                </div>
+                <p class="mt-1 text-[11px] text-slate-400">도로 굴곡 계수(직선 × 1.25)로 이동 소모 유류비를 반영합니다.</p>
+              </div>
+
+              <div>
+                <div class="mb-1.5 flex items-center justify-between">
+                  <span class="text-xs font-semibold text-slate-600">울진사랑카드 캐시백률</span>
+                  <span id="cashbackRateBadge" class="text-xs font-bold text-blue-700">12% 적립</span>
+                </div>
+                <div class="mb-2 flex flex-wrap gap-1.5">
+                  <button type="button" class="cb-preset rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-blue-500 hover:bg-blue-50" data-cb="12">기본 12%</button>
+                  <button type="button" class="cb-preset rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-blue-500 hover:bg-blue-50" data-cb="17">특판 17%</button>
+                  <button type="button" class="cb-preset rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-blue-500 hover:bg-blue-50" data-cb="0">미사용 0%</button>
+                </div>
+                <div class="flex items-center gap-2">
+                  <input id="cashbackRange" type="range" min="0" max="20" step="1" value="12" class="h-2 flex-1 cursor-pointer rounded-lg bg-slate-200" />
+                  <div class="flex items-center rounded-lg border border-slate-200 bg-slate-50 px-2 py-1">
+                    <input id="cashbackInput" type="number" min="0" max="30" step="0.5" value="12" class="w-12 bg-transparent text-right text-sm font-bold text-slate-800 focus:outline-none" />
+                    <span class="ml-1 text-xs text-slate-500">%</span>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label for="remainingLimitInput" class="mb-1 block text-xs font-semibold text-slate-600">이번 달 잔여 캐시백 결제한도 (원)</label>
+                <input id="remainingLimitInput" type="number" min="0" max="2000000" step="10000" value="1000000" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-semibold text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none" />
+              </div>
+            </div>
+          </section>
+
+          <button id="btnApplyBackToMap" type="button" class="flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white shadow-sm hover:bg-emerald-700">
+            <i data-lucide="check" class="h-4 w-4"></i>
+            <span>설정 적용 후 주유소 · 지도 보기</span>
+          </button>
+        </div>
       </div>
     </div>
   </main>
 
-  <footer class="mx-auto max-w-7xl px-4 pb-8 pt-2 text-center text-[11px] text-slate-400 sm:px-6">
-    유가: 한국석유공사 오피넷 · 가맹점: 한국조폐공사 &amp; 울진군청 30억 초과 공식 PDF · 지도: 카카오맵
+  <!-- Footer + DB 확인 링크 -->
+  <footer class="mx-auto max-w-3xl px-4 pb-8 pt-2 sm:px-6">
+    <div class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs shadow-sm">
+      <div class="mb-2 flex items-center gap-1.5 font-bold text-slate-700">
+        <i data-lucide="database" class="h-3.5 w-3.5 text-emerald-600"></i>
+        <span>실시간 DB 확인</span>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <a href="https://github.com/92chanuu-sys/ULJIN_FUEL/blob/main/stations.json" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:border-emerald-400 hover:text-emerald-700">
+          <span>유가·가맹점 통합 DB (stations.json)</span>
+          <span>↗</span>
+        </a>
+        <a href="https://github.com/92chanuu-sys/ULJIN_FUEL/blob/main/komsco_merchants.json" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:border-emerald-400 hover:text-emerald-700">
+          <span>조폐공사 가맹점 DB</span>
+          <span>↗</span>
+        </a>
+        <a id="dbPdfLink" href="https://www.uljin.go.kr/upload_data/board_data/BBS_0000130/179245450751837.pdf" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:border-emerald-400 hover:text-emerald-700">
+          <span>울진군 30억 초과 공식 PDF</span>
+          <span>↗</span>
+        </a>
+        <a href="https://github.com/92chanuu-sys/ULJIN_FUEL/actions" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:border-emerald-400 hover:text-emerald-700">
+          <span>GitHub 자동갱신 로그</span>
+          <span>↗</span>
+        </a>
+      </div>
+    </div>
+    <p class="mt-3 text-center text-[11px] text-slate-400">
+      유가: 한국석유공사 오피넷 · 가맹점: 한국조폐공사 &amp; 울진군청 30억 초과 PDF · 지도: 카카오맵
+    </p>
   </footer>
 
   <script>
@@ -374,6 +420,7 @@
     const ROAD_DETOUR_FACTOR = 1.25;
 
     let state = {
+      activeTab: 0,
       originKey: 'bugu',
       origin: { ...ORIGIN_PRESETS.bugu },
       fuelType: 'gasoline',
@@ -399,6 +446,7 @@
     let activeInfoOverlay = null;
     let routePolyline = null;
     let toastTimer = null;
+    let tabCollapseTimer = null;
 
     function escapeHtml(str) {
       return String(str ?? '')
@@ -464,6 +512,50 @@
       } catch (e) {}
     }
 
+    function setActiveTab(tabIndex) {
+      const next = tabIndex === 1 ? 1 : 0;
+      if (state.activeTab === next && !tabCollapseTimer) return;
+      state.activeTab = next;
+
+      const track = document.getElementById('tabTrack');
+      const panel0 = document.getElementById('tabPanel0');
+      const panel1 = document.getElementById('tabPanel1');
+      const indicator = document.getElementById('tabIndicator');
+      const btn0 = document.getElementById('tabBtn0');
+      const btn1 = document.getElementById('tabBtn1');
+      const quickBar = document.getElementById('btnQuickSettingsBar');
+
+      if (tabCollapseTimer) {
+        clearTimeout(tabCollapseTimer);
+        tabCollapseTimer = null;
+      }
+
+      panel0.classList.remove('collapsed-panel');
+      panel1.classList.remove('collapsed-panel');
+
+      track.style.transform = next === 0 ? 'translateX(0%)' : 'translateX(-50%)';
+      indicator.style.transform = next === 0 ? 'translateX(0%)' : 'translateX(100%)';
+
+      btn0.className = next === 0
+        ? 'flex items-center justify-center gap-1.5 py-2.5 text-xs font-bold text-emerald-700 sm:text-sm'
+        : 'flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium text-slate-500 hover:text-slate-800 sm:text-sm';
+      btn1.className = next === 1
+        ? 'flex items-center justify-center gap-1.5 py-2.5 text-xs font-bold text-emerald-700 sm:text-sm'
+        : 'flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium text-slate-500 hover:text-slate-800 sm:text-sm';
+
+      quickBar.classList.toggle('hidden', next === 1);
+
+      tabCollapseTimer = setTimeout(() => {
+        if (state.activeTab === 0) {
+          panel1.classList.add('collapsed-panel');
+          if (kakaoReady && kakaoMap) kakaoMap.relayout();
+        } else {
+          panel0.classList.add('collapsed-panel');
+        }
+        tabCollapseTimer = null;
+      }, 290);
+    }
+
     function haversineKm(lat1, lng1, lat2, lng2) {
       const toRad = d => (d * Math.PI) / 180;
       const R = 6371;
@@ -527,9 +619,9 @@
         return a.netTotalCost - b.netTotalCost;
       });
 
-      const nearestOverall = [...allComputed].sort((a, b) => a.oneWayRoadKm - b.oneWayRoadKm)[0] || null;
       const bestByNet = [...filtered].sort((a, b) => a.netTotalCost - b.netTotalCost)[0] || null;
-      return { allComputed, sorted, nearestOverall, bestByNet };
+      const nearestFiltered = [...filtered].sort((a, b) => a.oneWayRoadKm - b.oneWayRoadKm)[0] || null;
+      return { allComputed, sorted, bestByNet, nearestFiltered };
     }
 
     function fmtWon(n) {
@@ -540,6 +632,64 @@
       if (status === 'eligible') return { label: '캐시백 가능', short: '가능', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
       if (status === 'over3b') return { label: '30억 초과(불가)', short: '30억초과', cls: 'bg-rose-50 text-rose-700 border-rose-200' };
       return { label: '가맹 확인 필요', short: '확인필요', cls: 'bg-amber-50 text-amber-700 border-amber-200' };
+    }
+
+    function focusStationOnMap(station) {
+      if (!station) return;
+      state.selectedStationId = station.id;
+      if (kakaoReady && kakaoMap) {
+        kakaoMap.setLevel(4, { animate: true });
+        kakaoMap.panTo(new kakao.maps.LatLng(station.lat, station.lng));
+        renderAll(false);
+        showStationPopup(station);
+      } else {
+        renderAll(false);
+      }
+      document.getElementById('mapCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function renderHighlightCard(bodyEl, badgeEl, station, accentColor) {
+      if (!station) {
+        badgeEl.textContent = '-';
+        badgeEl.className = 'rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-500';
+        bodyEl.innerHTML = `<p class="text-xs text-slate-500">조건에 맞는 주유소가 없습니다. 설정 탭에서 필터를 해제해 보세요.</p>`;
+        bodyEl.onclick = null;
+        return;
+      }
+      const meta = statusMeta(station.cardStatus);
+      badgeEl.textContent = meta.label;
+      badgeEl.className = `rounded-full border px-2 py-0.5 text-[11px] font-semibold ${meta.cls}`;
+
+      const tripLabel = state.tripMode === 'roundtrip' ? '왕복' : '편도';
+      const navUrl = `https://map.kakao.com/link/to/${encodeURIComponent(station.name)},${station.lat},${station.lng}`;
+      const priceColor = accentColor === 'emerald' ? 'text-emerald-600' : 'text-blue-600';
+
+      bodyEl.innerHTML = `
+        <div class="flex flex-wrap items-start justify-between gap-2.5">
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <h3 class="text-base font-extrabold text-slate-900">${escapeHtml(station.name)}</h3>
+              <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">${escapeHtml(station.brand)}</span>
+              ${(station.tags || []).map(t => `<span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">${escapeHtml(t)}</span>`).join('')}
+            </div>
+            <p class="mt-0.5 truncate text-xs text-slate-500">${escapeHtml(station.address || '')}</p>
+            <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+              <span>표시 <strong class="text-slate-800">${station.unitPrice.toLocaleString()}원/L</strong></span>
+              <span>${tripLabel} <strong class="text-slate-800">${station.driveKm.toFixed(1)}km</strong> (<strong class="text-amber-700">+${fmtWon(station.driveCost)}</strong>)</span>
+              <span>캐시백 <strong class="${station.cashback > 0 ? 'text-blue-600' : 'text-slate-400'}">${station.cashback > 0 ? '-' + fmtWon(station.cashback) : '0원'}</strong></span>
+            </div>
+          </div>
+          <div class="flex shrink-0 flex-col items-end text-right">
+            <div class="text-lg font-extrabold ${priceColor}">${fmtWon(station.netTotalCost)}</div>
+            <div class="text-xs font-semibold text-slate-600">체감 ${Math.round(station.effectiveUnitPrice).toLocaleString()}원/L</div>
+            <a href="${navUrl}" target="_blank" rel="noopener noreferrer" class="highlight-nav mt-1.5 inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800">길찾기 ↗</a>
+          </div>
+        </div>
+      `;
+
+      const navBtn = bodyEl.querySelector('.highlight-nav');
+      if (navBtn) navBtn.addEventListener('click', e => e.stopPropagation());
+      bodyEl.onclick = () => focusStationOnMap(station);
     }
 
     function initKakaoMap() {
@@ -719,7 +869,7 @@
       document.getElementById('stationCount').textContent = sorted.length;
 
       if (sorted.length === 0) {
-        listEl.innerHTML = `<div class="p-8 text-center text-sm text-slate-500">조건에 맞는 주유소가 없습니다. '30억 이하만 보기' 필터를 해제해 보세요.</div>`;
+        listEl.innerHTML = `<div class="p-8 text-center text-sm text-slate-500">조건에 맞는 주유소가 없습니다. 설정 탭에서 '30억 이하만 보기' 필터를 해제해 보세요.</div>`;
         return;
       }
 
@@ -755,7 +905,7 @@
                 </div>
                 <div class="text-xs font-semibold text-slate-700">실질 ${fmtWon(s.netTotalCost)}</div>
                 <div class="mt-0.5 text-[11px] ${isBest ? 'font-semibold text-emerald-600' : 'text-slate-400'}">
-                  ${isBest ? '최적 추천' : `+${diffFromBest.toLocaleString()}원`}
+                  ${isBest ? '최저' : `+${diffFromBest.toLocaleString()}원`}
                 </div>
                 <a href="${navUrl}" target="_blank" rel="noopener noreferrer" class="btn-nav mt-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-emerald-500 hover:text-emerald-700">길찾기 ↗</a>
               </div>
@@ -771,58 +921,21 @@
       listEl.querySelectorAll('.station-card').forEach(card => {
         card.addEventListener('click', () => {
           const id = card.getAttribute('data-id');
-          state.selectedStationId = id;
           const st = sorted.find(x => x.id === id);
-          if (st && kakaoReady && kakaoMap) {
-            kakaoMap.setLevel(4, { animate: true });
-            kakaoMap.panTo(new kakao.maps.LatLng(st.lat, st.lng));
-            renderAll(false);
-            showStationPopup(st);
-          } else {
-            renderAll(false);
-          }
+          focusStationOnMap(st);
         });
       });
     }
 
-    function renderKpis(bestByNet, nearestOverall) {
-      const navLink = document.getElementById('kpiBestNavLink');
-      if (!bestByNet) {
-        document.getElementById('kpiBestName').textContent = '해당 주유소 없음';
-        document.getElementById('kpiBestBadge').textContent = '-';
-        document.getElementById('kpiBestMeta').textContent = '필터를 해제해 주세요.';
-        document.getElementById('kpiBestUnit').textContent = '-';
-        document.getElementById('kpiBestNetTotal').textContent = '-';
-        document.getElementById('kpiSavingsVsNearest').textContent = '-';
-        document.getElementById('kpiDrivePenalty').textContent = '-';
-        navLink.href = 'https://map.kakao.com/';
-        return;
-      }
-      const tripLabel = state.tripMode === 'roundtrip' ? '왕복' : '편도';
-      document.getElementById('kpiBestName').textContent = `${bestByNet.name} (${bestByNet.brand})`;
-      document.getElementById('kpiBestBadge').textContent = statusMeta(bestByNet.cardStatus).short;
-      document.getElementById('kpiBestMeta').textContent = `${tripLabel} ${bestByNet.driveKm.toFixed(1)}km · 소모 ${bestByNet.driveLiters.toFixed(2)}L · 캐시백 -${fmtWon(bestByNet.cashback)}`;
-      document.getElementById('kpiBestUnit').textContent = `${Math.round(bestByNet.effectiveUnitPrice).toLocaleString()}원/L`;
-      document.getElementById('kpiBestNetTotal').textContent = `${fmtWon(bestByNet.netTotalCost)} (${bestByNet.liters.toFixed(1)}L 기준)`;
-      navLink.href = `https://map.kakao.com/link/to/${encodeURIComponent(bestByNet.name)},${bestByNet.lat},${bestByNet.lng}`;
-
-      if (nearestOverall) {
-        const netGain = Math.round(nearestOverall.netTotalCost - bestByNet.netTotalCost);
-        if (nearestOverall.id === bestByNet.id) {
-          document.getElementById('kpiSavingsVsNearest').textContent = '가장 가까운 곳이 1위';
-          document.getElementById('kpiDrivePenalty').textContent = `이동 유류비 ${fmtWon(bestByNet.driveCost)} 포함`;
-        } else {
-          document.getElementById('kpiSavingsVsNearest').textContent = `+${netGain.toLocaleString()}원 이득`;
-          document.getElementById('kpiDrivePenalty').textContent = `최단(${nearestOverall.name}) 대비 이동비 포함 순이익`;
-        }
-      }
-    }
-
-    function updateSettingsSummary() {
+    function updateQuickSummary() {
       const fuelLabel = state.fuelType === 'gasoline' ? '휘발유' : '경유';
-      const limitMan = Math.round(state.remainingLimit / 10000);
-      document.getElementById('settingsSummaryText').textContent =
-        `${fuelLabel} · ${Number(state.fuelEconomy).toFixed(1)}km/L · 캐시백 ${state.cashbackRate}% · 한도 ${limitMan}만`;
+      const qtyLabel = state.refuelMode === 'liters'
+        ? `${state.refuelLiters}L`
+        : `${Math.round(state.refuelAmount / 10000)}만 원`;
+      const tripLabel = state.tripMode === 'roundtrip' ? '왕복' : '편도';
+      const originShort = (state.origin.label || '').split('(')[0].trim();
+      document.getElementById('quickSummaryText').textContent =
+        `${originShort} · ${fuelLabel} ${qtyLabel} · ${tripLabel} · ${Number(state.fuelEconomy).toFixed(1)}km/L · 캐시백 ${state.cashbackRate}%`;
     }
 
     function syncInputsFromState(skipActiveElId = null) {
@@ -870,15 +983,26 @@
       document.getElementById('btnMapRoadmap').className = state.mapType === 'roadmap' ? activeTab : inactiveTab;
       document.getElementById('btnMapSkyview').className = state.mapType === 'skyview' ? activeTab : inactiveTab;
 
-      updateSettingsSummary();
+      updateQuickSummary();
     }
 
     function renderAll(recenter = false) {
-      const { sorted, nearestOverall, bestByNet } = computeStations();
+      const { sorted, bestByNet, nearestFiltered } = computeStations();
       if (!sorted.some(s => s.id === state.selectedStationId)) {
         state.selectedStationId = bestByNet ? bestByNet.id : null;
       }
-      renderKpis(bestByNet, nearestOverall);
+      renderHighlightCard(
+        document.getElementById('cheapestCardBody'),
+        document.getElementById('cheapestStatusBadge'),
+        bestByNet,
+        'emerald'
+      );
+      renderHighlightCard(
+        document.getElementById('nearestCardBody'),
+        document.getElementById('nearestStatusBadge'),
+        nearestFiltered,
+        'blue'
+      );
       renderMap(sorted, bestByNet);
       renderList(sorted, bestByNet);
       if (recenter && kakaoReady && kakaoMap) {
@@ -896,6 +1020,9 @@
           state.stations = list;
           const pdfTag = payload.over3bPdf && payload.over3bPdf.synced ? ' · 30억 PDF 반영' : '';
           state.lastSyncText = payload.updatedAt ? `갱신: ${payload.updatedAt}${pdfTag}` : '최신 데이터 반영됨';
+          if (payload.over3bPdf && payload.over3bPdf.url && payload.over3bPdf.url.startsWith('http')) {
+            document.getElementById('dbPdfLink').href = payload.over3bPdf.url;
+          }
           syncInputsFromState();
           renderAll(false);
           if (showNotice) showToast(`최신 울진군 주유소 ${list.length}곳 데이터를 불러왔습니다.`);
@@ -915,7 +1042,7 @@
       card.classList.toggle('map-fullscreen', state.isMapExpanded);
       backdrop.classList.toggle('hidden', !state.isMapExpanded);
       document.body.classList.toggle('overflow-hidden', state.isMapExpanded);
-      label.textContent = state.isMapExpanded ? '원래 크기' : '크게 보기';
+      label.textContent = state.isMapExpanded ? '축소' : '크게';
       if (kakaoReady && kakaoMap) {
         setTimeout(() => {
           kakaoMap.relayout();
@@ -924,7 +1051,43 @@
       }
     }
 
+    function bindSwipeTabs() {
+      const viewport = document.getElementById('tabViewport');
+      let startX = 0;
+      let startY = 0;
+      let tracking = false;
+
+      viewport.addEventListener('touchstart', e => {
+        if (state.isMapExpanded || e.touches.length !== 1) return;
+        const target = e.target;
+        if (target && target.closest('#map, input, select, textarea')) return;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+        tracking = true;
+      }, { passive: true });
+
+      viewport.addEventListener('touchend', e => {
+        if (!tracking || e.changedTouches.length !== 1) return;
+        tracking = false;
+        const dx = e.changedTouches[0].clientX - startX;
+        const dy = e.changedTouches[0].clientY - startY;
+        if (Math.abs(dx) >= 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          if (dx < 0 && state.activeTab === 0) setActiveTab(1);
+          else if (dx > 0 && state.activeTab === 1) setActiveTab(0);
+        }
+      }, { passive: true });
+    }
+
     function bindEvents() {
+      document.getElementById('tabBtn0').addEventListener('click', () => setActiveTab(0));
+      document.getElementById('tabBtn1').addEventListener('click', () => setActiveTab(1));
+      document.getElementById('btnQuickSettingsBar').addEventListener('click', () => setActiveTab(1));
+      document.getElementById('btnApplyBackToMap').addEventListener('click', () => {
+        setActiveTab(0);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+      bindSwipeTabs();
+
       document.getElementById('originPreset').addEventListener('change', e => {
         const key = e.target.value;
         if (ORIGIN_PRESETS[key]) {
@@ -1043,7 +1206,7 @@
         const num = parseFloat(e.target.value);
         if (!isNaN(num) && num >= 0) {
           state.remainingLimit = num;
-          updateSettingsSummary();
+          updateQuickSummary();
           renderAll(false);
           saveState();
         }
