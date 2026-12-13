@@ -115,13 +115,13 @@
       <div id="tabTrack" class="tab-track">
         <!-- ================= TAB 1: 주유소 · 지도 ================= -->
         <div id="tabPanel0" class="tab-panel space-y-3">
-          <!-- 현재 조건 1줄 요약 (설정변경 버튼 없음) -->
+          <!-- 현재 조건 1줄 요약 -->
           <div class="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] text-slate-600 shadow-sm sm:text-xs">
             <i data-lucide="car" class="h-3.5 w-3.5 shrink-0 text-emerald-600"></i>
             <span id="quickSummaryText" class="min-w-0 truncate font-medium text-slate-700">북면 부구리 · 휘발유 50L · 왕복 · 13.5km/L · 캐시백 12%</span>
           </div>
 
-          <!-- 울진사랑카드 가능만 보기 (첫 탭으로 이동) -->
+          <!-- 울진사랑카드 가능만 보기 -->
           <label class="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 shadow-sm">
             <span class="truncate whitespace-nowrap text-xs font-semibold text-slate-700">울진사랑카드 가능(30억 이하)만 보기</span>
             <input id="onlyEligibleToggle" type="checkbox" class="h-4 w-4 shrink-0 accent-emerald-600" />
@@ -287,7 +287,7 @@
             </div>
           </section>
 
-          <!-- 3. 내 차량 · 울진사랑카드 설정 (잔여 한도 삭제) -->
+          <!-- 3. 내 차량 · 울진사랑카드 설정 -->
           <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <h2 class="mb-3 flex items-center gap-1.5 whitespace-nowrap text-sm font-bold text-slate-800">
               <i data-lucide="credit-card" class="h-4 w-4 text-emerald-600"></i>
@@ -315,7 +315,7 @@
                     <span class="ml-1 text-xs text-slate-500">km/L</span>
                   </div>
                 </div>
-                <p class="mt-1 truncate text-[11px] text-slate-400">도로 굴곡(직선 × 1.25) 기준으로 이동 유류비를 계산합니다.</p>
+                <p class="mt-1 truncate text-[11px] text-slate-400">OSRM 실제 도로 거리 기준으로 이동 유류비를 계산합니다.</p>
               </div>
 
               <div>
@@ -348,7 +348,7 @@
     </div>
   </main>
 
-  <!-- Footer: 울진군 30억 초과 공식 PDF 링크만 유지 -->
+  <!-- Footer: 울진군 30억 초과 공식 PDF 링크 -->
   <footer class="mx-auto max-w-3xl px-3.5 pb-8 pt-1 sm:px-6">
     <div class="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs shadow-sm">
       <div class="flex min-w-0 items-center gap-1.5 font-bold text-slate-700">
@@ -361,7 +361,7 @@
       </a>
     </div>
     <p class="mt-2.5 truncate text-center text-[11px] text-slate-400">
-      유가: 오피넷 · 가맹점: 조폐공사 &amp; 울진군청 PDF · 지도: 카카오맵
+      유가: 오피넷 · 가맹점: 조폐공사 &amp; 울진군청 PDF · 도로: OSRM · 지도: 카카오맵
     </p>
   </footer>
 
@@ -384,6 +384,7 @@
 
     const STORAGE_KEY = 'uljin_fuel_singlecar_v2';
     const ROAD_DETOUR_FACTOR = 1.25;
+    const FALLBACK_AVG_KMH = 45;
 
     let state = {
       activeTab: 0,
@@ -401,6 +402,7 @@
       selectedStationId: null,
       mapType: 'roadmap',
       isMapExpanded: false,
+      routeSource: 'fallback',
       lastSyncText: '실시간 데이터 로딩 중...',
       stations: DEFAULT_STATIONS.map(s => ({ ...s }))
     };
@@ -412,6 +414,12 @@
     let routePolyline = null;
     let toastTimer = null;
     let tabCollapseTimer = null;
+
+    // OSRM 메모리 캐시 (출발지별 도로 거리/시간 테이블 + 개별 도로 경로)
+    const osrmTableCache = new Map();
+    const osrmRouteCache = new Map();
+    let osrmTableReqSeq = 0;
+    let osrmRouteReqSeq = 0;
 
     function escapeHtml(str) {
       return String(str ?? '')
@@ -475,6 +483,126 @@
       } catch (e) {}
     }
 
+    function originCacheKey() {
+      return `${state.origin.lat.toFixed(4)},${state.origin.lng.toFixed(4)}|${state.stations.length}`;
+    }
+
+    function updateRouteModeBadge(mode) {
+      state.routeSource = mode;
+    }
+
+    async function fetchOsrmRoadTable() {
+      if (!state.stations || state.stations.length === 0) return;
+      const key = originCacheKey();
+      if (osrmTableCache.has(key)) {
+        updateRouteModeBadge('osrm');
+        renderAll(false);
+        return;
+      }
+
+      const seq = ++osrmTableReqSeq;
+      updateRouteModeBadge('loading');
+
+      const coords = [
+        `${state.origin.lng},${state.origin.lat}`,
+        ...state.stations.map(s => `${Number(s.lng)},${Number(s.lat)}`)
+      ].join(';');
+      const url = `https://router.project-osrm.org/table/v1/driving/${coords}?sources=0&annotations=distance,duration`;
+
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 5000);
+
+      try {
+        const res = await fetch(url, { signal: ctrl.signal });
+        clearTimeout(timer);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (seq !== osrmTableReqSeq) return;
+
+        const dists = data && data.distances && data.distances[0];
+        const durs = data && data.durations && data.durations[0];
+        if (!Array.isArray(dists) || dists.length < state.stations.length + 1) {
+          throw new Error('Invalid OSRM table');
+        }
+
+        const map = {};
+        state.stations.forEach((s, idx) => {
+          const dMeters = dists[idx + 1];
+          const dSecs = Array.isArray(durs) ? durs[idx + 1] : null;
+          if (typeof dMeters === 'number' && Number.isFinite(dMeters) && dMeters >= 0) {
+            map[s.id] = {
+              oneWayKm: dMeters / 1000,
+              oneWayMin: (typeof dSecs === 'number' && Number.isFinite(dSecs) && dSecs >= 0)
+                ? dSecs / 60
+                : (dMeters / 1000 / FALLBACK_AVG_KMH) * 60
+            };
+          }
+        });
+
+        osrmTableCache.set(key, map);
+        updateRouteModeBadge('osrm');
+        renderAll(false);
+      } catch (err) {
+        clearTimeout(timer);
+        if (seq !== osrmTableReqSeq) return;
+        updateRouteModeBadge('fallback');
+      }
+    }
+
+    async function drawRoadPolyline(station) {
+      if (!kakaoReady || !kakaoMap || !station) return;
+      const routeKey = `${state.origin.lat.toFixed(4)},${state.origin.lng.toFixed(4)}->${station.id}`;
+
+      const applyPolyline = (pathCoords, isRealRoad) => {
+        if (routePolyline) {
+          routePolyline.setMap(null);
+          routePolyline = null;
+        }
+        routePolyline = new kakao.maps.Polyline({
+          path: pathCoords,
+          strokeWeight: isRealRoad ? 4 : 3,
+          strokeColor: '#059669',
+          strokeOpacity: isRealRoad ? 0.9 : 0.75,
+          strokeStyle: isRealRoad ? 'solid' : 'shortdash'
+        });
+        routePolyline.setMap(kakaoMap);
+      };
+
+      // 캐시에 있으면 즉시 실제 도로선 표시
+      if (osrmRouteCache.has(routeKey)) {
+        applyPolyline(osrmRouteCache.get(routeKey), true);
+        return;
+      }
+
+      // 로딩 중에는 임시 직선 점선 표시
+      applyPolyline([
+        new kakao.maps.LatLng(state.origin.lat, state.origin.lng),
+        new kakao.maps.LatLng(station.lat, station.lng)
+      ], false);
+
+      const seq = ++osrmRouteReqSeq;
+      const url = `https://router.project-osrm.org/route/v1/driving/${state.origin.lng},${state.origin.lat};${station.lng},${station.lat}?overview=simplified&geometries=geojson`;
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 4000);
+
+      try {
+        const res = await fetch(url, { signal: ctrl.signal });
+        clearTimeout(timer);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (seq !== osrmRouteReqSeq) return;
+
+        const coords = data && data.routes && data.routes[0] && data.routes[0].geometry && data.routes[0].geometry.coordinates;
+        if (Array.isArray(coords) && coords.length >= 2) {
+          const kakaoPath = coords.map(([lng, lat]) => new kakao.maps.LatLng(lat, lng));
+          osrmRouteCache.set(routeKey, kakaoPath);
+          applyPolyline(kakaoPath, true);
+        }
+      } catch (err) {
+        clearTimeout(timer);
+      }
+    }
+
     function setActiveTab(tabIndex) {
       const next = tabIndex === 1 ? 1 : 0;
       if (state.activeTab === next && !tabCollapseTimer) return;
@@ -527,16 +655,36 @@
       return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
+    function fmtMinutes(min) {
+      const m = Math.max(1, Math.round(min));
+      if (m < 60) return `${m}분`;
+      const h = Math.floor(m / 60);
+      const r = m % 60;
+      return r > 0 ? `${h}시간 ${r}분` : `${h}시간`;
+    }
+
     function computeStations() {
       const eco = Math.max(Number(state.fuelEconomy) || 1, 1);
       const tripMult = state.tripMode === 'roundtrip' ? 2 : 1;
       const cbRate = Math.max(Number(state.cashbackRate) || 0, 0) / 100;
+      const roadMap = osrmTableCache.get(originCacheKey()) || null;
 
       const allComputed = state.stations.map(s => {
         const unitPrice = Math.max(Number(state.fuelType === 'gasoline' ? s.gasoline : s.diesel) || 1, 1);
-        const straightKm = haversineKm(state.origin.lat, state.origin.lng, Number(s.lat) || 0, Number(s.lng) || 0);
-        const oneWayRoadKm = straightKm * ROAD_DETOUR_FACTOR;
+        const osrmEntry = roadMap ? roadMap[s.id] : null;
+
+        let oneWayRoadKm, oneWayMin;
+        if (osrmEntry) {
+          oneWayRoadKm = osrmEntry.oneWayKm;
+          oneWayMin = osrmEntry.oneWayMin;
+        } else {
+          const straightKm = haversineKm(state.origin.lat, state.origin.lng, Number(s.lat) || 0, Number(s.lng) || 0);
+          oneWayRoadKm = straightKm * ROAD_DETOUR_FACTOR;
+          oneWayMin = (oneWayRoadKm / FALLBACK_AVG_KMH) * 60;
+        }
+
         const driveKm = oneWayRoadKm * tripMult;
+        const driveMin = oneWayMin * tripMult;
         const driveLiters = driveKm / eco;
         const driveCost = driveLiters * unitPrice;
 
@@ -559,6 +707,7 @@
           unitPrice,
           oneWayRoadKm,
           driveKm,
+          driveMin,
           driveLiters,
           driveCost,
           liters,
@@ -634,7 +783,7 @@
             <p class="mt-0.5 truncate text-[11px] text-slate-500">${escapeHtml(station.address || '')}</p>
             <div class="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-slate-600 sm:text-xs">
               <span class="whitespace-nowrap">표시 <strong class="text-slate-800">${station.unitPrice.toLocaleString()}원</strong></span>
-              <span class="whitespace-nowrap">${tripLabel} <strong class="text-slate-800">${station.driveKm.toFixed(1)}km</strong>(<strong class="text-amber-700">+${fmtWon(station.driveCost)}</strong>)</span>
+              <span class="whitespace-nowrap">${tripLabel} <strong class="text-slate-800">${station.driveKm.toFixed(1)}km · ${fmtMinutes(station.driveMin)}</strong>(<strong class="text-amber-700">+${fmtWon(station.driveCost)}</strong>)</span>
               <span class="whitespace-nowrap">캐시백 <strong class="${station.cashback > 0 ? 'text-blue-600' : 'text-slate-400'}">${station.cashback > 0 ? '-' + fmtWon(station.cashback) : '0원'}</strong></span>
             </div>
           </div>
@@ -678,6 +827,7 @@
             syncInputsFromState();
             renderAll(false);
             saveState();
+            fetchOsrmRoadTable();
             showToast('출발 위치가 지도 클릭 지점으로 변경되었습니다.');
           });
 
@@ -715,7 +865,7 @@
 
       const wrap = document.createElement('div');
       wrap.className = 'rounded-xl border border-slate-200 bg-white p-3 text-xs shadow-lg';
-      wrap.style.minWidth = '210px';
+      wrap.style.minWidth = '215px';
       wrap.innerHTML = `
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0">
@@ -726,7 +876,7 @@
         </div>
         <div class="mt-2 space-y-0.5 whitespace-nowrap border-t border-slate-100 pt-2 text-[11px] text-slate-700">
           <div>표시 <strong>${station.unitPrice.toLocaleString()}원/L</strong> → 체감 <strong class="text-emerald-600">${Math.round(station.effectiveUnitPrice).toLocaleString()}원/L</strong></div>
-          <div>${tripLabel} ${station.driveKm.toFixed(1)}km · 이동 +${fmtWon(station.driveCost)}</div>
+          <div>${tripLabel} ${station.driveKm.toFixed(1)}km · 약 ${fmtMinutes(station.driveMin)} (+${fmtWon(station.driveCost)})</div>
           <div>캐시백 <strong class="text-blue-600">-${fmtWon(station.cashback)}</strong></div>
         </div>
         <div class="mt-2 flex justify-end">
@@ -767,19 +917,8 @@
       mapOverlays.push(originOv);
 
       const focusStation = sorted.find(s => s.id === state.selectedStationId) || bestByNet || sorted[0] || null;
-
       if (focusStation) {
-        routePolyline = new kakao.maps.Polyline({
-          path: [
-            new kakao.maps.LatLng(state.origin.lat, state.origin.lng),
-            new kakao.maps.LatLng(focusStation.lat, focusStation.lng)
-          ],
-          strokeWeight: 3,
-          strokeColor: '#059669',
-          strokeOpacity: 0.85,
-          strokeStyle: 'shortdash'
-        });
-        routePolyline.setMap(kakaoMap);
+        drawRoadPolyline(focusStation);
       }
 
       sorted.forEach(s => {
@@ -853,7 +992,7 @@
                 <p class="mt-0.5 truncate text-[11px] text-slate-500">${escapeHtml(s.address || '')}</p>
                 <div class="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-slate-600 sm:text-xs">
                   <span class="whitespace-nowrap">표시 <strong class="text-slate-800">${s.unitPrice.toLocaleString()}원</strong></span>
-                  <span class="whitespace-nowrap">${tripLabel} <strong class="text-slate-800">${s.driveKm.toFixed(1)}km</strong>(<strong class="text-amber-700">+${fmtWon(s.driveCost)}</strong>)</span>
+                  <span class="whitespace-nowrap">${tripLabel} <strong class="text-slate-800">${s.driveKm.toFixed(1)}km · ${fmtMinutes(s.driveMin)}</strong>(<strong class="text-amber-700">+${fmtWon(s.driveCost)}</strong>)</span>
                   <span class="whitespace-nowrap">캐시백 <strong class="${s.cashback > 0 ? 'text-blue-600' : 'text-slate-400'}">${s.cashback > 0 ? '-' + fmtWon(s.cashback) : '0원'}</strong></span>
                 </div>
               </div>
@@ -982,11 +1121,14 @@
           }
           syncInputsFromState();
           renderAll(false);
+          fetchOsrmRoadTable();
+          return;
         }
       } catch (e) {
         state.lastSyncText = '기본 참고 데이터';
         syncInputsFromState();
       }
+      fetchOsrmRoadTable();
     }
 
     function toggleMapFullscreen() {
@@ -1052,6 +1194,7 @@
           syncInputsFromState();
           renderAll(true);
           saveState();
+          fetchOsrmRoadTable();
         }
       });
 
@@ -1072,6 +1215,7 @@
             syncInputsFromState();
             renderAll(true);
             saveState();
+            fetchOsrmRoadTable();
             showToast('GPS 현재 위치로 출발지가 업데이트되었습니다.');
           },
           () => showToast('위치 권한이 차단되어 있습니다. 지역을 선택하거나 지도를 클릭해 주세요.'),
