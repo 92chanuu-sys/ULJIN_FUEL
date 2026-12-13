@@ -1,0 +1,348 @@
+{
+  "updatedAt": "2026-12-14 00:51 KST",
+  "region": "경상북도 울진군",
+  "areaCode": "47930",
+  "komscoSynced": false,
+  "stationCount": 21,
+  "eligibleCount": 1,
+  "stations": [
+    {
+      "id": "A0024854",
+      "name": "㈜에스에스 월변주유소",
+      "brand": "GS칼텍스",
+      "address": "경북 울진군 울진중앙로 33",
+      "tel": "0",
+      "lat": 36.98535,
+      "lng": 129.39725,
+      "gasoline": 1813,
+      "diesel": 1813,
+      "tags": [
+        "일반"
+      ],
+      "cardStatus": "unverified",
+      "note": "가맹점 API 미연동 (현장 확인 필요)"
+    },
+    {
+      "id": "A0024829",
+      "name": "울진현대주유소",
+      "brand": "HD현대",
+      "address": "경북 울진군 근남면 동해대로 3816",
+      "tel": "054-783-0051",
+      "lat": 36.95102,
+      "lng": 129.3941,
+      "gasoline": 1813,
+      "diesel": 1863,
+      "tags": [
+        "세차"
+      ],
+      "cardStatus": "unverified",
+      "note": "가맹점 API 미연동 (현장 확인 필요)"
+    },
+    {
+      "id": "A0024861",
+      "name": "(주)서광충전소/주유소",
+      "brand": "S-OIL",
+      "address": "경북 울진군 후포면 동해대로 323",
+      "tel": "054-788-8000",
+      "lat": 36.66956,
+      "lng": 129.43553,
+      "gasoline": 1838,
+      "diesel": 1798,
+      "tags": [
+        "세차",
+        "편의점"
+      ],
+      "cardStatus": "unverified",
+      "note": "가맹점 API 미연동 (현장 확인 필요)"
+    },
+    {
+      "id": "A0024786",
+      "name": "부구주유소",
+      "brand": "GS칼텍스",
+      "address": "경북 울진군 북면 울진북로 2092",
+      "tel": "054-783-0345",
+      "lat": 37.10295,
+      "lng": 129.37397,
+      "gasoline": 1850,
+      "diesel": 1850,
+      "tags": [
+        "일반"
+      ],
+      "cardStatus": "unverified",
+      "note": "가맹점 API 미연동 (현장 확인 필요)"
+    },
+    {
+      "id": "A0024856",
+      "name": "봉평주유소",
+      "brand": "HD현대",
+      "address": "경북 울진군 죽변면 울진북로 1181",
+      "tel": "054-783-7429",
+      "lat": 37.04415,
+      "lng": 129.41205,
+      "gasoline": 1855,
+      "diesel": 1905,
+      "tags": [
+        "일반"
+      ],
+      "cardStatus": "unverified",
+      "note": "가맹점 API 미연동 (현장 확인 필요)"
+    },
+    {
+      "id": "A0024880",
+      "name": "울진농협주유소/충전소",
+      "brand": "NH-OIL",
+      "address": "경북 울진군 울진읍 울진북로 684",
+      "tel": "054-783-1098",
+      "lat": 37.00707,
+      "lng": 129.40072,
+      "gasoline": 1873,
+      "diesel": 1863,
+      "tags": [
+        "세차"
+      ],
+      "cardStatus": "unverified",
+      "note": "가맹점 API 미연동 (현장 확인 필요)"
+    },
+    {
+      "id": "A0033590",
+      "name": "영덕울진축산농협 주유소",
+      "brand": "SK에너지",
+      "address": "경북 울진군 울진읍 동해대로 4348",
+      "tel": "054-781-0834",
+      "lat": 36.99541,
+      "lng": 129.41293,
+      "gasoline": 1873,
+      "diesel": 1863,
+      "tags": [
+        "일반"
+      ],
+      "cardStatus": "unverified",
+      "note": "가맹점 API 미연동 (현장 확인 필요)"
+    },
+    {
+      "id": "A0023864",
+      "name": "울진사랑주유소",
+      "brand": "S-OIL",
+      "address": "경상북도 울진군 울진읍 동해대로 4188",
+      "tel": "054-783-8900",
+      "lat": 36.98283,
+      "lng": 129.40585,
+      "gasoline": 1873,
+      "diesel": 1863,
+      "tags": [
+        "일반"
+      ],
+      "cardStatus": "eligible",
+      "note": "사용자 확인: 울진사랑카드 적립 가능"
+    },
+    {
+      "id": "A0024816",
+      "name": "㈜유원 매화주유소",
+      "brand": "HD현대",
+      "address": "경북 울진군 매화면 동해대로 2827",
+      "tel": "054-000-0000",
+      "lat": 36.88014,
+      "lng": 129.41702,
+      "gasoline": 1873,
+      "diesel": 1863,
+      "tags": [
+        "편의점"
+      ],
+      "cardStatus": "unverified",
+      "note": "가맹점 API 미연동 (현장 확인 필요)"
+    },
+    {
+      "id": "A0024849",
+      "name": "서광평해주유소",
+      "brand": "GS칼텍스",
+      "address": "경북 울진군 평해읍 월송정로 145",
+      "tel": "054-787-8000",
+      "lat": 36.72769,
+      "lng": 129.44447,
+      "gasoline": 1875,
+      "diesel": 1845,
+      "tags": [
+        "일반"
+      ],
+      "cardStatus": "unverified",
+      "note": "가맹점 API 미연동 (현장 확인 필요)"
+    },
+    {
+      "id": "A0024791",
+      "name": "신일주유소",
+      "brand": "GS칼텍스",
+      "address": "경북 울진군 후포면 후포삼율로 162",
+      "tel": "054-788-2214",
+      "lat": 36.68428,
+      "lng": 129.44261,
+      "gasoline": 1875,
+      "diesel": 1845,
+      "tags": [
+        "일반"
+      ],
+      "cardStatus": "unverified",
+      "note": "가맹점 API 미연동 (현장 확인 필요)"
+    },
+    {
+      "id": "A0024850",
+      "name": "대원주유소",
+      "brand": "HD현대",
+      "address": "경북 울진군 후포면 후포삼율로 256",
+      "tel": "054-788-6000",
+      "lat": 36.69258,
+      "lng": 129.44329,
+      "gasoline": 1875,
+      "diesel": 1845,
+      "tags": [
+        "편의점"
+      ],
+      "cardStatus": "unverified",
+      "note": "가맹점 API 미연동 (현장 확인 필요)"
+    },
+    {
+      "id": "A0024774",
+      "name": "후포고속주유소",
+      "brand": "SK에너지",
+      "address": "경북 울진군 후포면 후포삼율로 22",
+      "tel": "054-788-3410",
+      "lat": 36.67466,
+      "lng": 129.43987,
+      "gasoline": 1875,
+      "diesel": 1845,
+      "tags": [
+        "일반"
+      ],
+      "cardStatus": "unverified",
+      "note": "가맹점 API 미연동 (현장 확인 필요)"
+    },
+    {
+      "id": "A0024809",
+      "name": "백암온천주유소",
+      "brand": "GS칼텍스",
+      "address": "경북 울진군 온정면 온정로 1280",
+      "tel": "054-787-3576",
+      "lat": 36.71949,
+      "lng": 129.34939,
+      "gasoline": 1879,
+      "diesel": 1869,
+      "tags": [
+        "일반"
+      ],
+      "cardStatus": "unverified",
+      "note": "가맹점 API 미연동 (현장 확인 필요)"
+    },
+    {
+      "id": "A0024852",
+      "name": "성류굴주유소",
+      "brand": "SK에너지",
+      "address": "경북 울진군 울진북로 111",
+      "tel": "054-782-4056",
+      "lat": 36.95994,
+      "lng": 129.39413,
+      "gasoline": 1880,
+      "diesel": 1875,
+      "tags": [
+        "세차"
+      ],
+      "cardStatus": "unverified",
+      "note": "가맹점 API 미연동 (현장 확인 필요)"
+    },
+    {
+      "id": "A0024796",
+      "name": "기성주유소",
+      "brand": "S-OIL",
+      "address": "경북 울진군 기성면 기성로 633",
+      "tel": "054-787-7551",
+      "lat": 36.79576,
+      "lng": 129.45188,
+      "gasoline": 1885,
+      "diesel": 1885,
+      "tags": [
+        "일반"
+      ],
+      "cardStatus": "unverified",
+      "note": "가맹점 API 미연동 (현장 확인 필요)"
+    },
+    {
+      "id": "A0024836",
+      "name": "울진주유소",
+      "brand": "HD현대",
+      "address": "경북 울진군 죽변면 동해대로 5067",
+      "tel": "054-783-5185",
+      "lat": 37.05868,
+      "lng": 129.4045,
+      "gasoline": 1895,
+      "diesel": 1895,
+      "tags": [
+        "일반"
+      ],
+      "cardStatus": "unverified",
+      "note": "가맹점 API 미연동 (현장 확인 필요)"
+    },
+    {
+      "id": "A0023528",
+      "name": "망양주유소",
+      "brand": "SK에너지",
+      "address": "경북 울진군 매화면 망양북로 32",
+      "tel": "054-782-7779",
+      "lat": 36.87359,
+      "lng": 129.4208,
+      "gasoline": 1898,
+      "diesel": 1898,
+      "tags": [
+        "세차",
+        "편의점"
+      ],
+      "cardStatus": "unverified",
+      "note": "가맹점 API 미연동 (현장 확인 필요)"
+    },
+    {
+      "id": "A0024964",
+      "name": "온양주유소",
+      "brand": "S-OIL",
+      "address": "경북 울진군 울진읍 울진북로 836",
+      "tel": "054-783-9500",
+      "lat": 37.01591,
+      "lng": 129.41207,
+      "gasoline": 1900,
+      "diesel": 1900,
+      "tags": [
+        "일반"
+      ],
+      "cardStatus": "unverified",
+      "note": "가맹점 API 미연동 (현장 확인 필요)"
+    },
+    {
+      "id": "A0024797",
+      "name": "영동주유소",
+      "brand": "SK에너지",
+      "address": "경북 울진군 죽변북로 119",
+      "tel": "054-781-3221",
+      "lat": 37.06504,
+      "lng": 129.41219,
+      "gasoline": 1915,
+      "diesel": 1905,
+      "tags": [
+        "일반"
+      ],
+      "cardStatus": "unverified",
+      "note": "가맹점 API 미연동 (현장 확인 필요)"
+    },
+    {
+      "id": "A0024801",
+      "name": "울진고속주유소",
+      "brand": "SK에너지",
+      "address": "경북 울진군 죽변면 동해대로 5071",
+      "tel": "054-782-2803",
+      "lat": 37.06016,
+      "lng": 129.4043,
+      "gasoline": 1915,
+      "diesel": 1895,
+      "tags": [
+        "세차"
+      ],
+      "cardStatus": "unverified",
+      "note": "가맹점 API 미연동 (현장 확인 필요)"
+    }
+  ]
+}
