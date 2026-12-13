@@ -1,0 +1,41 @@
+name: 울진군 유가 및 가맹점 자동 갱신
+
+on:
+  schedule:
+    # 매일 오전 7시, 오후 5시 (한국시간 KST = UTC+9) 자동 실행
+    - cron: '0 22 * * *'
+    - cron: '0 8 * * *'
+  workflow_dispatch: # GitHub Actions 탭에서 수동 즉시 실행 버튼 활성화
+
+permissions:
+  contents: write
+
+jobs:
+  sync-stations:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 저장소 코드 체크아웃
+        uses: actions/checkout@v4
+
+      - name: Python 3.11 설치
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 필수 패키지 설치
+        run: pip install requests pyproj
+
+      - name: 울진군 유가 및 울진사랑카드 가맹점 동기화 실행
+        env:
+          OPINET_API_KEY: ${{ secrets.OPINET_API_KEY }}
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+          KOMSCO_API_URL: ${{ secrets.KOMSCO_API_URL }}
+        run: python update_data.py
+
+      - name: 갱신된 stations.json 자동 커밋 및 푸시
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add stations.json
+          git diff --staged --quiet || git commit -m "chore: 울진군 유가·가맹점 데이터 자동 갱신"
+          git push
