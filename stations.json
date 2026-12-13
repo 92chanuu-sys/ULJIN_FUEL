@@ -1,11 +1,11 @@
 {
-  "updatedAt": "2026-12-14 01:14 KST",
+  "updatedAt": "2026-12-14 01:43 KST",
   "region": "경상북도 울진군",
   "areaCode": "47930",
-  "komscoSynced": false,
-  "komscoSource": "none",
+  "komscoSynced": true,
+  "komscoSource": "cache",
   "stationCount": 24,
-  "eligibleCount": 1,
+  "eligibleCount": 16,
   "stations": [
     {
       "id": "A0024854",
@@ -20,8 +20,8 @@
       "tags": [
         "일반"
       ],
-      "cardStatus": "unverified",
-      "note": "가맹점 API 미연동 (현장 확인 필요)"
+      "cardStatus": "eligible",
+      "note": "조폐공사 가맹점 DB 가맹 확인 (30억 이하)"
     },
     {
       "id": "A0024829",
@@ -36,8 +36,8 @@
       "tags": [
         "세차"
       ],
-      "cardStatus": "unverified",
-      "note": "가맹점 API 미연동 (현장 확인 필요)"
+      "cardStatus": "over3b",
+      "note": "조폐공사 가맹점 DB 매출기준 초과(30억 초과)"
     },
     {
       "id": "A0024791",
@@ -52,8 +52,8 @@
       "tags": [
         "일반"
       ],
-      "cardStatus": "unverified",
-      "note": "가맹점 API 미연동 (현장 확인 필요)"
+      "cardStatus": "eligible",
+      "note": "조폐공사 가맹점 DB 가맹 확인 (30억 이하)"
     },
     {
       "id": "A0024861",
@@ -69,8 +69,8 @@
         "세차",
         "편의점"
       ],
-      "cardStatus": "unverified",
-      "note": "가맹점 API 미연동 (현장 확인 필요)"
+      "cardStatus": "eligible",
+      "note": "조폐공사 가맹점 DB 가맹 확인 (30억 이하)"
     },
     {
       "id": "A0024786",
@@ -85,8 +85,8 @@
       "tags": [
         "일반"
       ],
-      "cardStatus": "unverified",
-      "note": "가맹점 API 미연동 (현장 확인 필요)"
+      "cardStatus": "over3b",
+      "note": "조폐공사 가맹점 DB 미등재/해지 (30억 초과 추정)"
     },
     {
       "id": "A0024856",
@@ -101,24 +101,8 @@
       "tags": [
         "일반"
       ],
-      "cardStatus": "unverified",
-      "note": "가맹점 API 미연동 (현장 확인 필요)"
-    },
-    {
-      "id": "A0024880",
-      "name": "울진농협주유소/충전소",
-      "brand": "NH-OIL",
-      "address": "경북 울진군 울진읍 울진북로 684",
-      "tel": "054-783-1098",
-      "lat": 37.00707,
-      "lng": 129.40072,
-      "gasoline": 1873,
-      "diesel": 1863,
-      "tags": [
-        "세차"
-      ],
-      "cardStatus": "unverified",
-      "note": "가맹점 API 미연동 (현장 확인 필요)"
+      "cardStatus": "eligible",
+      "note": "조폐공사 가맹점 DB 가맹 확인 (30억 이하)"
     },
     {
       "id": "A0033590",
@@ -133,8 +117,24 @@
       "tags": [
         "일반"
       ],
-      "cardStatus": "unverified",
-      "note": "가맹점 API 미연동 (현장 확인 필요)"
+      "cardStatus": "over3b",
+      "note": "조폐공사 가맹점 DB 매출기준 초과(30억 초과)"
+    },
+    {
+      "id": "A0024880",
+      "name": "울진농협주유소/충전소",
+      "brand": "NH-OIL",
+      "address": "경북 울진군 울진읍 울진북로 684",
+      "tel": "054-783-1098",
+      "lat": 37.00707,
+      "lng": 129.40072,
+      "gasoline": 1873,
+      "diesel": 1863,
+      "tags": [
+        "세차"
+      ],
+      "cardStatus": "over3b",
+      "note": "조폐공사 가맹점 DB 매출기준 초과(30억 초과)"
     },
     {
       "id": "A0023864",
@@ -165,8 +165,8 @@
       "tags": [
         "세차"
       ],
-      "cardStatus": "unverified",
-      "note": "가맹점 API 미연동 (현장 확인 필요)"
+      "cardStatus": "eligible",
+      "note": "조폐공사 가맹점 DB 가맹 확인 (30억 이하)"
     },
     {
       "id": "A0024816",
@@ -181,8 +181,8 @@
       "tags": [
         "편의점"
       ],
-      "cardStatus": "unverified",
-      "note": "가맹점 API 미연동 (현장 확인 필요)"
+      "cardStatus": "over3b",
+      "note": "조폐공사 가맹점 DB 미등재/해지 (30억 초과 추정)"
     },
     {
       "id": "A0024872",
@@ -197,40 +197,8 @@
       "tags": [
         "세차"
       ],
-      "cardStatus": "unverified",
-      "note": "가맹점 API 미연동 (현장 확인 필요)"
-    },
-    {
-      "id": "A0024850",
-      "name": "대원주유소",
-      "brand": "HD현대",
-      "address": "경북 울진군 후포면 후포삼율로 256",
-      "tel": "054-788-6000",
-      "lat": 36.69258,
-      "lng": 129.44329,
-      "gasoline": 1875,
-      "diesel": 1845,
-      "tags": [
-        "편의점"
-      ],
-      "cardStatus": "unverified",
-      "note": "가맹점 API 미연동 (현장 확인 필요)"
-    },
-    {
-      "id": "A0024849",
-      "name": "서광평해주유소",
-      "brand": "GS칼텍스",
-      "address": "경북 울진군 평해읍 월송정로 145",
-      "tel": "054-787-8000",
-      "lat": 36.72769,
-      "lng": 129.44447,
-      "gasoline": 1875,
-      "diesel": 1845,
-      "tags": [
-        "일반"
-      ],
-      "cardStatus": "unverified",
-      "note": "가맹점 API 미연동 (현장 확인 필요)"
+      "cardStatus": "over3b",
+      "note": "조폐공사 가맹점 DB 매출기준 초과(30억 초과)"
     },
     {
       "id": "A0024774",
@@ -245,8 +213,40 @@
       "tags": [
         "일반"
       ],
-      "cardStatus": "unverified",
-      "note": "가맹점 API 미연동 (현장 확인 필요)"
+      "cardStatus": "eligible",
+      "note": "조폐공사 가맹점 DB 가맹 확인 (30억 이하)"
+    },
+    {
+      "id": "A0024850",
+      "name": "대원주유소",
+      "brand": "HD현대",
+      "address": "경북 울진군 후포면 후포삼율로 256",
+      "tel": "054-788-6000",
+      "lat": 36.69258,
+      "lng": 129.44329,
+      "gasoline": 1875,
+      "diesel": 1845,
+      "tags": [
+        "편의점"
+      ],
+      "cardStatus": "eligible",
+      "note": "조폐공사 가맹점 DB 가맹 확인 (30억 이하)"
+    },
+    {
+      "id": "A0024849",
+      "name": "서광평해주유소",
+      "brand": "GS칼텍스",
+      "address": "경북 울진군 평해읍 월송정로 145",
+      "tel": "054-787-8000",
+      "lat": 36.72769,
+      "lng": 129.44447,
+      "gasoline": 1875,
+      "diesel": 1845,
+      "tags": [
+        "일반"
+      ],
+      "cardStatus": "eligible",
+      "note": "조폐공사 가맹점 DB 가맹 확인 (30억 이하)"
     },
     {
       "id": "A0024851",
@@ -261,8 +261,8 @@
       "tags": [
         "일반"
       ],
-      "cardStatus": "unverified",
-      "note": "가맹점 API 미연동 (현장 확인 필요)"
+      "cardStatus": "eligible",
+      "note": "조폐공사 가맹점 DB 가맹 확인 (30억 이하)"
     },
     {
       "id": "A0024809",
@@ -277,8 +277,8 @@
       "tags": [
         "일반"
       ],
-      "cardStatus": "unverified",
-      "note": "가맹점 API 미연동 (현장 확인 필요)"
+      "cardStatus": "eligible",
+      "note": "조폐공사 가맹점 DB 가맹 확인 (30억 이하)"
     },
     {
       "id": "A0024852",
@@ -293,8 +293,8 @@
       "tags": [
         "세차"
       ],
-      "cardStatus": "unverified",
-      "note": "가맹점 API 미연동 (현장 확인 필요)"
+      "cardStatus": "over3b",
+      "note": "조폐공사 가맹점 DB 매출기준 초과(30억 초과)"
     },
     {
       "id": "A0024796",
@@ -309,8 +309,8 @@
       "tags": [
         "일반"
       ],
-      "cardStatus": "unverified",
-      "note": "가맹점 API 미연동 (현장 확인 필요)"
+      "cardStatus": "eligible",
+      "note": "조폐공사 가맹점 DB 가맹 확인 (30억 이하)"
     },
     {
       "id": "A0024836",
@@ -325,8 +325,8 @@
       "tags": [
         "일반"
       ],
-      "cardStatus": "unverified",
-      "note": "가맹점 API 미연동 (현장 확인 필요)"
+      "cardStatus": "eligible",
+      "note": "조폐공사 가맹점 DB 가맹 확인 (30억 이하)"
     },
     {
       "id": "A0023528",
@@ -342,8 +342,8 @@
         "세차",
         "편의점"
       ],
-      "cardStatus": "unverified",
-      "note": "가맹점 API 미연동 (현장 확인 필요)"
+      "cardStatus": "over3b",
+      "note": "조폐공사 가맹점 DB 매출기준 초과(30억 초과)"
     },
     {
       "id": "A0024964",
@@ -358,8 +358,8 @@
       "tags": [
         "일반"
       ],
-      "cardStatus": "unverified",
-      "note": "가맹점 API 미연동 (현장 확인 필요)"
+      "cardStatus": "eligible",
+      "note": "조폐공사 가맹점 DB 가맹 확인 (30억 이하)"
     },
     {
       "id": "A0024801",
@@ -374,8 +374,8 @@
       "tags": [
         "세차"
       ],
-      "cardStatus": "unverified",
-      "note": "가맹점 API 미연동 (현장 확인 필요)"
+      "cardStatus": "eligible",
+      "note": "조폐공사 가맹점 DB 가맹 확인 (30억 이하)"
     },
     {
       "id": "A0024797",
@@ -390,8 +390,8 @@
       "tags": [
         "일반"
       ],
-      "cardStatus": "unverified",
-      "note": "가맹점 API 미연동 (현장 확인 필요)"
+      "cardStatus": "eligible",
+      "note": "조폐공사 가맹점 DB 가맹 확인 (30억 이하)"
     }
   ]
 }
