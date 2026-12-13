@@ -22,8 +22,13 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: 필수 패키지 설치
-        run: pip install requests pyproj
+      - name: PDF/OCR 무료 도구 설치 (Tesseract 한국어 + Poppler)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-kor poppler-utils
+
+      - name: 필수 Python 패키지 설치
+        run: pip install requests pyproj pypdf
 
       - name: 울진군 유가 및 울진사랑카드 가맹점 동기화 실행
         env:
@@ -32,10 +37,10 @@ jobs:
           KOMSCO_API_URL: ${{ secrets.KOMSCO_API_URL }}
         run: python update_data.py
 
-      - name: 갱신된 stations.json 자동 커밋 및 푸시
+      - name: 갱신된 데이터 자동 커밋 및 푸시
         run: |
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
-          git add stations.json
-          git diff --staged --quiet || git commit -m "chore: 울진군 유가·가맹점 데이터 자동 갱신"
+          git add stations.json over3b_pdf_cache.json 2>/dev/null || git add stations.json
+          git diff --staged --quiet || git commit -m "chore: 울진군 유가·가맹점·30억초과 PDF 자동 갱신"
           git push
