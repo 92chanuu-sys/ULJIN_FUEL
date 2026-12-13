@@ -3,12 +3,11 @@
 울진군 실시간 유가(오피넷) + 울진사랑카드 가맹점(한국조폐공사 통합 가맹점 API)
 자동 동기화 스크립트 -> stations.json 생성
 
-필수 환경변수 (GitHub Secrets에 등록):
-  - OPINET_API_KEY : 한국석유공사 오피넷 오픈 API 인증키
-  - DATA_GO_KR_KEY : 공공데이터포털 일반 인증키 (한국조폐공사_통합_가맹점기본정보)
-
-선택 환경변수:
-  - KOMSCO_API_URL : 공공데이터포털 마이페이지의 정확한 End Point URL을 직접 지정할 때 사용
+수정사항:
+  - 한국조폐공사 B190001 API 실제 파라미터 규격 반영:
+    page, perPage, cond[usage_rgn_cd::EQ]=47930, type=JSON
+  - snake_case / camelCase / 한글 응답 필드명 모두 자동 인식
+  - Actions 로그에 조폐공사 API 응답 상태 및 필드 키 출력
 """
 
 import json
@@ -27,7 +26,6 @@ from pyproj import CRS, Transformer
 KST = timezone(timedelta(hours=9))
 ULJIN_AREA_CODE = "47930"  # 경상북도 울진군 법정동코드 앞 5자리
 
-# 울진군 전역을 5km 반경으로 커버하는 대표 격자 중심점 (WGS84)
 ULJIN_GRID_POINTS = [
     ("북면 나곡/부구", 37.1011, 129.3753),
     ("북면 고목/죽변", 37.0694, 129.3944),
@@ -52,7 +50,6 @@ BRAND_MAP = {
     "SKG": "SK가스",
 }
 
-# KATEC (TM128 / 오피넷 좌표계) <-> WGS84 (EPSG:4326)
 CRS_WGS84 = CRS.from_epsg(4326)
 CRS_KATEC = CRS.from_proj4(
     "+proj=tmerc +lat_0=38 +lon_0=128 +k=0.9999 +x_0=400000 +y_0=600000 "
@@ -85,8 +82,20 @@ def haversine_m(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     return r * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 
+def pick_field(row: Dict[str, Any], candidates: List[str], default: Any = "") -> Any:
+    for k in candidates:
+        if k in row and row[k] not in (None, ""):
+            return row[k]
+    # 대소문자·언더바 무시 폴백
+    norm_map = {re.sub(r"[^a-z0-9가-힣]", "", str(k).lower()): v for k, v in row.items()}
+    for k in candidates:
+        nk = re.sub(r"[^a-z0-9가-힣]", "", k.lower())
+        if nk in norm_map and norm_map[nk] not in (None, ""):
+            return norm_map[nk]
+    return default
+
+
 def opinet_get(url: str, params: Dict[str, Any], api_key: str) -> Dict[str, Any]:
-    # 오피넷은 엔드포인트/버전에 따라 code 또는 certkey 파라미터를 받음
     req_params = {**params, "out": "json", "code": api_key, "certkey": api_key}
     resp = requests.get(url, params=req_params, timeout=15)
     resp.raise_for_status()
@@ -94,7 +103,6 @@ def opinet_get(url: str, params: Dict[str, Any], api_key: str) -> Dict[str, Any]
 
 
 def fetch_opinet_uljin_stations(api_key: str) -> Dict[str, Dict[str, Any]]:
-    """오피넷 aroundAll.do + detailById.do로 울진군 주유소 전수 수집"""
     stations: Dict[str, Dict[str, Any]] = {}
 
     for label, lat, lng in ULJIN_GRID_POINTS:
@@ -134,7 +142,6 @@ def fetch_opinet_uljin_stations(api_key: str) -> Dict[str, Dict[str, Any]]:
                 print(f"[WARN] Opinet aroundAll 실패 ({label}, {prodcd}): {exc}")
             time.sleep(0.15)
 
-    # 상세정보(주소, 전화번호, 셀프/세차 등) 조회 및 울진군 외 지역 필터링
     uljin_only: Dict[str, Dict[str, Any]] = {}
     for uid, st in stations.items():
         try:
@@ -161,7 +168,6 @@ def fetch_opinet_uljin_stations(api_key: str) -> Dict[str, Dict[str, Any]]:
                 if not tags:
                     tags.append("일반")
                 st["tags"] = tags
-                # 상세 유가 보완
                 for p in d.get("OIL_PRICE", []):
                     if p.get("PRODCD") == "B027" and p.get("PRICE"):
                         st["gasoline"] = int(float(p["PRICE"]))
@@ -204,12 +210,38 @@ def fetch_komsco_uljin_gas_merchants(api_key: str) -> Tuple[List[Dict[str, Any]]
     custom_url = os.environ.get("KOMSCO_API_URL", "").strip()
     candidate_urls = [custom_url] if custom_url else [
         "https://apis.data.go.kr/B190001/localFranchisesV3/franchiseV3",
-        "https://apis.data.go.kr/B190001/localFranchisesV3/localFranchiseV3",
-        "https://apis.data.go.kr/B190001/cardFranchisesV4/franchiseV4",
+        "https://apis.data.go.kr/B190001/cardFranchisesV4/cardV4",
     ]
+    # 한국조폐공사 B190001 실제 표준 파라미터(usage_rgn_cd + type=JSON) 우선 시도
     param_variants = [
-        {"serviceKey": api_key, "pageNo": 1, "numOfRows": 1000, "useAreaCd": ULJIN_AREA_CODE, "type": "json"},
-        {"serviceKey": api_key, "page": 1, "perPage": 1000, "cond[use_area_cd::EQ]": ULJIN_AREA_CODE, "returnType": "JSON"},
+        {
+            "serviceKey": api_key,
+            "page": 1,
+            "perPage": 1000,
+            "cond[usage_rgn_cd::EQ]": ULJIN_AREA_CODE,
+            "type": "JSON",
+        },
+        {
+            "serviceKey": api_key,
+            "page": 1,
+            "perPage": 1000,
+            "cond[usage_rgn_cd::EQ]": ULJIN_AREA_CODE,
+            "returnType": "JSON",
+        },
+        {
+            "serviceKey": api_key,
+            "page": 1,
+            "perPage": 1000,
+            "cond[use_rgn_cd::EQ]": ULJIN_AREA_CODE,
+            "type": "JSON",
+        },
+        {
+            "serviceKey": api_key,
+            "pageNo": 1,
+            "numOfRows": 1000,
+            "usageRgnCd": ULJIN_AREA_CODE,
+            "type": "json",
+        },
     ]
 
     active_url = None
@@ -219,12 +251,12 @@ def fetch_komsco_uljin_gas_merchants(api_key: str) -> Tuple[List[Dict[str, Any]]
     for url in candidate_urls:
         if not url:
             continue
-        for variant in param_variants:
+        for idx, variant in enumerate(param_variants, 1):
             try:
                 r = requests.get(url, params=variant, timeout=20)
+                preview = r.text[:220].replace("\n", " ")
+                print(f"[DEBUG] 조폐공사 시도 {url} (패턴 {idx}) -> HTTP {r.status_code} | {preview}")
                 if r.status_code != 200:
-                    continue
-                if "json" not in r.headers.get("content-type", "").lower() and not r.text.strip().startswith("{"):
                     continue
                 parsed = r.json()
                 rows = extract_items_from_komsco(parsed)
@@ -232,20 +264,20 @@ def fetch_komsco_uljin_gas_merchants(api_key: str) -> Tuple[List[Dict[str, Any]]
                     active_url = url
                     active_variant = variant
                     all_rows.extend(rows)
-                    print(f"[INFO] 조폐공사 API 연결 성공: {url} (1페이지 {len(rows)}건)")
+                    print(f"[INFO] 조폐공사 API 연결 성공! 1페이지 {len(rows)}건 | 샘플 키: {list(rows[0].keys())}")
                     break
-            except Exception:
-                continue
+            except Exception as exc:
+                print(f"[DEBUG] 조폐공사 시도 예외 ({url}, 패턴 {idx}): {exc}")
         if active_url:
             break
 
     if not active_url or not active_variant:
-        print("[WARN] 조폐공사 API 자동 호출에 실패했습니다. 공공데이터포털 마이페이지의 정확한 End Point URL을 KOMSCO_API_URL Secret으로 지정해 주세요.")
+        print("[WARN] 조폐공사 API에서 울진군 데이터를 가져오지 못했습니다. 위 [DEBUG] 로그를 확인해 주세요.")
         return [], False
 
-    # 추가 페이지 수집 (최대 10페이지)
-    page_key = "pageNo" if "pageNo" in active_variant else "page"
-    for page in range(2, 11):
+    # 추가 페이지 수집 (울진군 전체 가맹점 최대 15,000건까지)
+    page_key = "page" if "page" in active_variant else "pageNo"
+    for page in range(2, 16):
         try:
             p = {**active_variant, page_key: page}
             r = requests.get(active_url, params=p, timeout=20)
@@ -257,28 +289,51 @@ def fetch_komsco_uljin_gas_merchants(api_key: str) -> Tuple[List[Dict[str, Any]]
             all_rows.extend(rows)
             if len(rows) < 1000:
                 break
-        except Exception:
+        except Exception as exc:
+            print(f"[WARN] 조폐공사 페이지 {page} 수집 중단: {exc}")
             break
         time.sleep(0.15)
+
+    print(f"[INFO] 조폐공사 울진군 전체 가맹점 수신: {len(all_rows)}건")
 
     # 주유소/충전소 업종 & 정상 영업 가맹점 필터링
     gas_merchants: List[Dict[str, Any]] = []
     for row in all_rows:
-        name = str(row.get("mrhstNm") or row.get("가맹점명") or row.get("frcsNm") or "")
-        induty = str(row.get("ksicNm") or row.get("표준산업분류코드명") or row.get("indutyNm") or "")
-        status = str(row.get("bizSttsCd") or row.get("사업자상태코드") or row.get("bizSttsNm") or "01")
+        name = str(pick_field(row, ["frcs_nm", "mrhst_nm", "mrhstNm", "frcsNm", "가맹점명"]))
+        induty = str(pick_field(row, ["ksic_nm", "ksicNm", "induty_nm", "표준산업분류코드명", "업종명"]))
+        ksic_cd = str(pick_field(row, ["ksic_cd", "ksicCd", "표준산업분류코드"]))
+        status = str(pick_field(row, ["bzm_stts_cd", "biz_stts_cd", "bizSttsCd", "bzm_stts_nm", "사업자상태코드", "사업자상태코드명"], "01"))
+
         if "폐업" in status or status == "03":
             continue
-        if any(k in name or k in induty for k in ("주유소", "충전소", "연료", "석유")):
-            gas_merchants.append({
-                "name": name,
-                "tel": normalize_phone(row.get("mrhstTelno") or row.get("가맹점대표전화번호") or row.get("telno")),
-                "addr": str(row.get("mrhstAddr") or row.get("가맹점주소") or ""),
-                "lat": float(row.get("lat") or row.get("위도") or 0),
-                "lng": float(row.get("lot") or row.get("경도") or 0),
-            })
+
+        # 47711(차량용 주유소 운영업), 47712(차량용 가스 충전업) 또는 상호/업종 키워드
+        is_gas = (
+            ksic_cd.startswith("4771")
+            or any(k in name or k in induty for k in ("주유소", "충전소", "주유", "연료", "석유", "오일"))
+        )
+        if not is_gas:
+            continue
+
+        lat_raw = pick_field(row, ["lat", "frcs_lat", "위도"], 0)
+        lng_raw = pick_field(row, ["lot", "lon", "lng", "frcs_lot", "경도"], 0)
+        try:
+            m_lat = float(lat_raw or 0)
+            m_lng = float(lng_raw or 0)
+        except ValueError:
+            m_lat, m_lng = 0.0, 0.0
+
+        gas_merchants.append({
+            "name": name,
+            "tel": normalize_phone(pick_field(row, ["frcs_rprs_telno", "mrhst_telno", "mrhstTelno", "telno", "가맹점대표전화번호"])),
+            "addr": str(pick_field(row, ["frcs_addr", "mrhst_addr", "mrhstAddr", "가맹점주소"])),
+            "lat": m_lat,
+            "lng": m_lng,
+        })
 
     print(f"[INFO] 조폐공사 울진군 주유소 가맹점 필터링 결과: {len(gas_merchants)}곳")
+    for gm in gas_merchants[:10]:
+        print(f"  - 가맹점 확인: {gm['name']} | tel={gm['tel']} | ({gm['lat']}, {gm['lng']})")
     return gas_merchants, True
 
 
@@ -288,13 +343,10 @@ def is_matched_merchant(station: Dict[str, Any], merchants: List[Dict[str, Any]]
     st_lat, st_lng = station["lat"], station["lng"]
 
     for m in merchants:
-        # 1단계: 전화번호 완전 일치
         if st_tel and m["tel"] and st_tel == m["tel"]:
             return True
-        # 2단계: 좌표 반경 120m 이내
-        if m["lat"] and m["lng"] and haversine_m(st_lat, st_lng, m["lat"], m["lng"]) <= 120:
+        if m["lat"] and m["lng"] and haversine_m(st_lat, st_lng, m["lat"], m["lng"]) <= 150:
             return True
-        # 3단계: 상호명 핵심 문자열 일치
         m_name = normalize_name(m["name"])
         if st_name and m_name and (st_name in m_name or m_name in st_name):
             return True
@@ -321,7 +373,7 @@ def main() -> None:
 
     stations_map = fetch_opinet_uljin_stations(opinet_key)
     if not stations_map:
-        print("[ERROR] 오피넷에서 울진군 주유소를 가져오지 못했습니다. 인증키를 확인해 주세요.")
+        print("[ERROR] 오피넷에서 울진군 주유소를 가져오지 못했습니다.")
         sys.exit(1)
 
     merchants, komsco_ok = ([], False)
@@ -342,12 +394,11 @@ def main() -> None:
         if komsco_ok:
             matched = is_matched_merchant(st, merchants)
             card_status = "eligible" if matched else "over3b"
-            note = "조폐공사 통합 가맹점 자동 확인" if matched else "조폐공사 가맹점 미등재 (연매출 30억 초과 추정)"
+            note = "조폐공사 가맹점 자동 확인 (30억 이하)" if matched else "조폐공사 가맹점 미등재 (30억 초과 추정)"
         else:
             card_status = "unverified"
             note = "가맹점 API 미연동 (현장 확인 필요)"
 
-        # 사용자 수동 보정(overrides.json) 우선 적용
         if uid in overrides:
             ov = overrides[uid]
             if "cardStatus" in ov:
