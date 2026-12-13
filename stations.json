@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-14 02:07 KST",
+  "updatedAt": "2026-12-14 02:17 KST",
   "region": "경상북도 울진군",
   "areaCode": "47930",
   "komscoSynced": true,
@@ -9,11 +9,13 @@
     "source": "live_pdf",
     "url": "https://www.uljin.go.kr/upload_data/board_data/BBS_0000130/179245450751837.pdf",
     "method": "ocr",
-    "roadKeyCount": 35,
+    "roadKeyCount": 33,
     "gasNameCount": 23,
-    "updatedAt": "2026-12-14 02:07 KST",
-    "matchedCount": 9,
+    "merchantCount": 52,
+    "updatedAt": "2026-12-14 02:17 KST",
+    "matchedCount": 10,
     "matchedStations": [
+      "㈜에스에스 월변주유소",
       "울진현대주유소",
       "부구주유소",
       "영덕울진축산농협 주유소",
@@ -26,7 +28,7 @@
     ]
   },
   "stationCount": 24,
-  "eligibleCount": 13,
+  "eligibleCount": 12,
   "stations": [
     {
       "id": "A0024854",
@@ -41,8 +43,8 @@
       "tags": [
         "일반"
       ],
-      "cardStatus": "eligible",
-      "note": "조폐공사 가맹점 DB 가맹 확인 (30억 이하)"
+      "cardStatus": "over3b",
+      "note": "울진군청 30억 초과 공식 PDF 등재 (주소 일치(울진중앙로33))"
     },
     {
       "id": "A0024829",
@@ -59,6 +61,22 @@
       ],
       "cardStatus": "over3b",
       "note": "울진군청 30억 초과 공식 PDF 등재 (주소 일치(동해대로3816))"
+    },
+    {
+      "id": "A0024791",
+      "name": "신일주유소",
+      "brand": "GS칼텍스",
+      "address": "경북 울진군 후포면 후포삼율로 162",
+      "tel": "054-788-2214",
+      "lat": 36.68428,
+      "lng": 129.44261,
+      "gasoline": 1838,
+      "diesel": 1845,
+      "tags": [
+        "일반"
+      ],
+      "cardStatus": "eligible",
+      "note": "조폐공사 가맹점 DB 가맹 확인 (30억 이하)"
     },
     {
       "id": "A0024861",
@@ -78,22 +96,6 @@
       "note": "조폐공사 가맹점 DB 가맹 확인 (30억 이하)"
     },
     {
-      "id": "A0024791",
-      "name": "신일주유소",
-      "brand": "GS칼텍스",
-      "address": "경북 울진군 후포면 후포삼율로 162",
-      "tel": "054-788-2214",
-      "lat": 36.68428,
-      "lng": 129.44261,
-      "gasoline": 1838,
-      "diesel": 1845,
-      "tags": [
-        "일반"
-      ],
-      "cardStatus": "eligible",
-      "note": "조폐공사 가맹점 DB 가맹 확인 (30억 이하)"
-    },
-    {
       "id": "A0024786",
       "name": "부구주유소",
       "brand": "GS칼텍스",
@@ -107,7 +109,7 @@
         "일반"
       ],
       "cardStatus": "over3b",
-      "note": "울진군청 30억 초과 공식 PDF 등재 (명칭 일치(부구주유소))"
+      "note": "울진군청 30억 초과 공식 PDF 등재 (주소 일치(울진북로2092))"
     },
     {
       "id": "A0024856",
@@ -222,20 +224,20 @@
       "note": "울진군청 30억 초과 공식 PDF 등재 (주소 일치(울진북로1730))"
     },
     {
-      "id": "A0024849",
-      "name": "서광평해주유소",
-      "brand": "GS칼텍스",
-      "address": "경북 울진군 평해읍 월송정로 145",
-      "tel": "054-787-8000",
-      "lat": 36.72769,
-      "lng": 129.44447,
+      "id": "A0024774",
+      "name": "후포고속주유소",
+      "brand": "SK에너지",
+      "address": "경북 울진군 후포면 후포삼율로 22",
+      "tel": "054-788-3410",
+      "lat": 36.67466,
+      "lng": 129.43987,
       "gasoline": 1875,
       "diesel": 1845,
       "tags": [
         "일반"
       ],
-      "cardStatus": "over3b",
-      "note": "울진군청 30억 초과 공식 PDF 등재 (주소 일치(월송정로145))"
+      "cardStatus": "eligible",
+      "note": "조폐공사 가맹점 DB 가맹 확인 (30억 이하)"
     },
     {
       "id": "A0024850",
@@ -254,20 +256,20 @@
       "note": "조폐공사 가맹점 DB 가맹 확인 (30억 이하)"
     },
     {
-      "id": "A0024774",
-      "name": "후포고속주유소",
-      "brand": "SK에너지",
-      "address": "경북 울진군 후포면 후포삼율로 22",
-      "tel": "054-788-3410",
-      "lat": 36.67466,
-      "lng": 129.43987,
+      "id": "A0024849",
+      "name": "서광평해주유소",
+      "brand": "GS칼텍스",
+      "address": "경북 울진군 평해읍 월송정로 145",
+      "tel": "054-787-8000",
+      "lat": 36.72769,
+      "lng": 129.44447,
       "gasoline": 1875,
       "diesel": 1845,
       "tags": [
         "일반"
       ],
-      "cardStatus": "eligible",
-      "note": "조폐공사 가맹점 DB 가맹 확인 (30억 이하)"
+      "cardStatus": "over3b",
+      "note": "울진군청 30억 초과 공식 PDF 등재 (주소 일치(월송정로145))"
     },
     {
       "id": "A0024851",
