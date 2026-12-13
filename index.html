@@ -3,12 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>울진사랑 주유 계산기 — 지역화폐·연비 반영 최저가 프로토타입</title>
+  <title>울진사랑 주유 계산기 — 카카오맵 · 지역화폐 · 연비 반영</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=88f96d34bebcf15f1690676df8755ea6&autoload=false"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
     body {
@@ -16,31 +15,47 @@
       background-color: #f8fafc;
       color: #0f172a;
     }
-    .leaflet-container {
-      font-family: inherit;
-      z-index: 10;
-    }
     input[type="range"] {
       accent-color: #059669;
     }
-    .custom-pin {
-      display: flex;
+    .k-pin {
+      display: inline-flex;
       align-items: center;
       justify-content: center;
       border-radius: 9999px;
       font-weight: 700;
       font-size: 11px;
       color: #ffffff;
-      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.35);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.35);
       border: 2px solid #ffffff;
       white-space: nowrap;
-      padding: 2px 7px;
+      padding: 3px 8px;
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    .k-pin:hover {
+      transform: scale(1.08);
+    }
+    .map-fullscreen {
+      position: fixed !important;
+      inset: 12px !important;
+      z-index: 50 !important;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.35);
+    }
+    .map-fullscreen #map {
+      height: 100% !important;
+      flex: 1;
     }
   </style>
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-900">
   <!-- Toast -->
-  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-sm rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-lg transition-opacity"></div>
+  <div id="toast" class="fixed bottom-5 right-5 z-[60] hidden max-w-sm rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-lg transition-opacity"></div>
+
+  <!-- Fullscreen Backdrop -->
+  <div id="mapBackdrop" class="fixed inset-0 z-40 hidden bg-slate-900/60 backdrop-blur-xs"></div>
 
   <!-- Header -->
   <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
@@ -51,13 +66,13 @@
         </div>
         <div>
           <h1 class="text-base font-bold tracking-tight text-slate-900 sm:text-lg">울진사랑 주유 계산기</h1>
-          <p class="text-xs text-slate-500">울진사랑카드 페이백 · 연매출 30억 기준 · 이동 연비 반영 프로토타입</p>
+          <p class="text-xs text-slate-500">울진사랑카드 페이백 · 연매출 30억 기준 · 이동 연비 반영</p>
         </div>
       </div>
       <div class="flex items-center gap-2">
         <button id="btnOpenDataModal" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
           <i data-lucide="database" class="h-3.5 w-3.5 text-emerald-600"></i>
-          <span>데이터 관리 / 동기화</span>
+          <span>데이터 관리</span>
         </button>
         <button id="btnResetAll" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">
           <i data-lucide="rotate-ccw" class="h-3.5 w-3.5"></i>
@@ -73,9 +88,9 @@
     <div class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2.5 text-xs text-emerald-900">
       <div class="flex items-center gap-2">
         <i data-lucide="info" class="h-4 w-4 shrink-0 text-emerald-700"></i>
-        <span><strong>2026년 12월 울진사랑카드 기준</strong> 기본 캐시백 12% · 월 한도 100만 원 적용됨. 주유소별 가격과 30억 초과 여부는 카드에서 바로 수정할 수 있습니다.</span>
+        <span><strong>2026년 12월 울진사랑카드 기준</strong> 기본 캐시백 12% · 월 한도 100만 원 적용됨. 카카오맵 위성/확대 보기로 주유소 진입로까지 확인할 수 있습니다.</span>
       </div>
-      <span id="lastSyncBadge" class="rounded-full bg-white px-2.5 py-0.5 font-medium text-emerald-800 shadow-sm">프로토타입 기준 데이터</span>
+      <span id="lastSyncBadge" class="rounded-full bg-white px-2.5 py-0.5 font-medium text-emerald-800 shadow-sm">데이터 로딩 중...</span>
     </div>
 
     <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
@@ -115,7 +130,6 @@
             <span id="fuelEcoBadge" class="rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700">13.5 km/L</span>
           </div>
 
-          <!-- 평균연비 프리셋 -->
           <div class="mb-3 flex flex-wrap gap-1.5">
             <button type="button" class="eco-preset rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-emerald-500 hover:bg-emerald-50" data-eco="15.0">경차 15.0</button>
             <button type="button" class="eco-preset rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-emerald-500 hover:bg-emerald-50" data-eco="13.5">준중형 13.5</button>
@@ -124,7 +138,6 @@
             <button type="button" class="eco-preset rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-emerald-500 hover:bg-emerald-50" data-eco="19.5">하이브리드 19.5</button>
           </div>
 
-          <!-- 개인 연비 직접 입력 -->
           <div class="mb-3 flex items-center gap-2">
             <input id="fuelEcoRange" type="range" min="5" max="30" step="0.5" value="13.5" class="h-2 flex-1 cursor-pointer rounded-lg bg-slate-200" />
             <div class="flex items-center rounded-lg border border-slate-200 bg-slate-50 px-2 py-1">
@@ -133,7 +146,6 @@
             </div>
           </div>
 
-          <!-- 왕복 / 편도 토글 -->
           <div class="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1">
             <button id="btnRoundtrip" type="button" class="rounded-lg bg-white py-1.5 text-xs font-bold text-slate-900 shadow-sm">왕복 이동 (×2)</button>
             <button id="btnOneway" type="button" class="rounded-lg py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900">편도 경유 (×1)</button>
@@ -224,14 +236,14 @@
         </section>
       </aside>
 
-      <!-- Right Dashboard: KPI + Map + Chart + Ranked List -->
+      <!-- Right Dashboard -->
       <div class="space-y-5 lg:col-span-8">
-        <!-- Top Recommendation Summary KPIs -->
+        <!-- KPI Cards -->
         <section class="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div class="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-600 to-teal-700 p-4 text-white shadow-sm">
             <div class="flex items-center justify-between text-xs font-medium text-emerald-100">
               <span>최적 추천 1위</span>
-              <span id="kpiBestBadge" class="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-semibold">울진사랑카드 가능</span>
+              <span id="kpiBestBadge" class="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-semibold">가능</span>
             </div>
             <p id="kpiBestName" class="mt-1.5 truncate text-lg font-bold">-</p>
             <p id="kpiBestMeta" class="mt-1 text-xs text-emerald-100">-</p>
@@ -250,36 +262,57 @@
           </div>
         </section>
 
-        <!-- Map & Cost Breakdown Grid -->
-        <section class="grid grid-cols-1 gap-4 xl:grid-cols-12">
-          <!-- Leaflet Map -->
-          <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:col-span-7">
-            <div class="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
+        <!-- Kakao Map Card (Expandable Fullscreen + Skyview) -->
+        <section id="mapCard" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5">
+            <div class="flex items-center gap-2">
               <div class="flex items-center gap-1.5 text-xs font-bold text-slate-800">
                 <i data-lucide="map" class="h-4 w-4 text-emerald-600"></i>
-                <span>울진군 주유소 위치 &amp; 이동 경로</span>
+                <span>카카오맵 울진 주유소</span>
               </div>
-              <div class="flex items-center gap-2 text-[11px] text-slate-500">
+              <div class="hidden items-center gap-2 text-[11px] text-slate-500 sm:flex">
                 <span class="inline-flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-full bg-emerald-600"></span>1위</span>
                 <span class="inline-flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-full bg-blue-600"></span>가능</span>
-                <span class="inline-flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-full bg-slate-400"></span>30억초과/미확인</span>
+                <span class="inline-flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-full bg-rose-600"></span>30억초과</span>
               </div>
             </div>
-            <div id="map" style="height: 340px;" class="w-full"></div>
+
+            <div class="flex items-center gap-1.5">
+              <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px]">
+                <button id="btnMapRoadmap" type="button" class="rounded-md bg-white px-2.5 py-1 font-bold text-slate-900 shadow-xs">일반지도</button>
+                <button id="btnMapSkyview" type="button" class="rounded-md px-2.5 py-1 font-medium text-slate-600 hover:text-slate-900">스카이뷰</button>
+              </div>
+              <button id="btnFitBounds" type="button" class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50" title="전체 주유소 한눈에 보기">
+                <i data-lucide="locate" class="h-3.5 w-3.5"></i>
+                <span>전체보기</span>
+              </button>
+              <button id="btnMapExpand" type="button" class="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700">
+                <i data-lucide="maximize-2" class="h-3.5 w-3.5"></i>
+                <span id="btnMapExpandLabel">크게 보기</span>
+              </button>
+            </div>
           </div>
 
-          <!-- Chart.js Cost Breakdown -->
-          <div class="flex flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm xl:col-span-5">
-            <div class="mb-2 flex items-center justify-between">
-              <h3 class="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                <i data-lucide="bar-chart-3" class="h-4 w-4 text-emerald-600"></i>
-                <span>상위 5곳 실질 지출 비교 (원)</span>
-              </h3>
-              <span class="text-[11px] text-slate-400">주유비 - 캐시백 + 이동비</span>
+          <div class="relative">
+            <div id="map" style="height: 400px;" class="w-full bg-slate-100"></div>
+            <div id="mapFallback" class="absolute inset-0 hidden flex-col items-center justify-center bg-slate-100/95 p-6 text-center text-xs text-slate-600">
+              <p class="font-bold text-slate-800">카카오맵은 등록된 도메인에서 자동으로 표시됩니다.</p>
+              <p class="mt-1">GitHub Pages 주소(<strong>https://92chanuu-sys.github.io/ULJIN_FUEL/</strong>)에서 열어 주세요.</p>
             </div>
-            <div class="relative h-72 flex-1">
-              <canvas id="costChart"></canvas>
-            </div>
+          </div>
+        </section>
+
+        <!-- Chart.js Cost Breakdown -->
+        <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div class="mb-2 flex items-center justify-between">
+            <h3 class="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+              <i data-lucide="bar-chart-3" class="h-4 w-4 text-emerald-600"></i>
+              <span>상위 5곳 실질 지출 비교 (원)</span>
+            </h3>
+            <span class="text-[11px] text-slate-400">주유비 - 캐시백 + 이동비</span>
+          </div>
+          <div class="relative h-60">
+            <canvas id="costChart"></canvas>
           </div>
         </section>
 
@@ -288,32 +321,31 @@
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
             <div>
               <h2 class="text-sm font-bold text-slate-900">실질 최저가 순위 (<span id="stationCount">0</span>곳)</h2>
-              <p class="text-xs text-slate-500">카드를 클릭하면 지도에서 경로를 표시합니다. 배지 클릭 시 30억 초과 여부를 바로 변경할 수 있습니다.</p>
+              <p class="text-xs text-slate-500">카드를 클릭하면 카카오맵이 해당 주유소로 확대 이동합니다. 배지 클릭 시 30억 초과 여부를 전환할 수 있습니다.</p>
             </div>
-            <div class="flex items-center gap-2">
-              <select id="sortSelect" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-emerald-500 focus:outline-none">
-                <option value="net">실질 총지출 낮은순</option>
-                <option value="distance">거리 가까운순</option>
-                <option value="rawPrice">표시 단가 낮은순</option>
-              </select>
-            </div>
+            <select id="sortSelect" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-emerald-500 focus:outline-none">
+              <option value="net">실질 총지출 낮은순</option>
+              <option value="distance">거리 가까운순</option>
+              <option value="rawPrice">표시 단가 낮은순</option>
+            </select>
           </div>
           <div id="stationList" class="divide-y divide-slate-100"></div>
         </section>
       </div>
     </div>
   </main>
+
   <footer class="mx-auto max-w-7xl px-4 pb-8 pt-2 text-center text-xs text-slate-400 sm:px-6">
-    유가정보 제공: 한국석유공사 오피넷 · 가맹점 정보: 공공데이터포털(한국조폐공사) · 개인 사용 목적 울진군 자동 동기화 버전
+    유가정보 제공: 한국석유공사 오피넷 · 가맹점 정보: 공공데이터포털(한국조폐공사) · 지도: 카카오맵
   </footer>
 
-  <!-- Data / Sync Modal -->
+  <!-- Data Modal -->
   <div id="dataModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
     <div class="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl">
       <div class="mb-3 flex items-center justify-between">
         <h3 class="flex items-center gap-2 text-base font-bold text-slate-900">
           <i data-lucide="refresh-cw" class="h-4 w-4 text-emerald-600"></i>
-          <span>가맹점 30억 기준 동기화 &amp; JSON 관리</span>
+          <span>데이터 관리 &amp; JSON 내보내기/가져오기</span>
         </h3>
         <button id="btnCloseDataModal" type="button" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
           <i data-lucide="x" class="h-4 w-4"></i>
@@ -321,13 +353,13 @@
       </div>
 
       <div class="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-slate-600">
-        실제 서비스에서는 백엔드 스케줄러가 <strong>오피넷 API(실시간 유가)</strong>와 <strong>한국조폐공사 통합 가맹점 기본정보 API(울진사랑카드 가맹점 목록)</strong>를 주기적으로 대조해 연매출 30억 초과로 제외된 주유소를 자동 비활성화합니다. 개인용 프로토타입에서는 아래 JSON 내보내기/불러오기나 카드 내 인라인 수정으로 데이터를 즉시 갱신할 수 있습니다.
+        GitHub Actions가 매일 자동으로 <strong>stations.json</strong>을 갱신하며, 페이지 접속 시 최신 데이터를 자동으로 불러옵니다. 수동 테스트나 백업이 필요할 때 아래 JSON 기능을 사용하세요.
       </div>
 
       <div class="mb-3 flex flex-wrap gap-2">
-        <button id="btnSimulateSync" type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700">
-          <i data-lucide="sparkles" class="h-3.5 w-3.5"></i>
-          <span>가맹점 Diff 동기화 테스트</span>
+        <button id="btnReloadLiveJson" type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700">
+          <i data-lucide="refresh-cw" class="h-3.5 w-3.5"></i>
+          <span>최신 stations.json 다시 불러오기</span>
         </button>
         <button id="btnExportJson" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
           <i data-lucide="copy" class="h-3.5 w-3.5"></i>
@@ -338,7 +370,7 @@
       <div>
         <label for="jsonImportArea" class="mb-1 block text-xs font-semibold text-slate-700">JSON 데이터 붙여넣기 (가져오기)</label>
         <textarea id="jsonImportArea" rows="5" placeholder='[{"id":"A0024786","name":"부구주유소","gasoline":1850,"diesel":1850,"cardStatus":"eligible",...}]' class="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 font-mono text-xs text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none"></textarea>
-        <div class="mt-2 flex justify-end gap-2">
+        <div class="mt-2 flex justify-end">
           <button id="btnImportJson" type="button" class="rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800">JSON 적용</button>
         </div>
       </div>
@@ -346,7 +378,6 @@
   </div>
 
   <script>
-    // Grounded Uljin-gun Origin Presets
     const ORIGIN_PRESETS = {
       bugu: { lat: 37.1011, lng: 129.3753, label: '북면 부구리 (울진북로)' },
       gomok: { lat: 37.0763, lng: 129.3902, label: '북면 고목리' },
@@ -356,137 +387,14 @@
       uljin_center: { lat: 36.9918, lng: 129.4128, label: '울진읍 중심 (울진군청 인근)' }
     };
 
-    // Grounded Uljin-gun Gas Stations (Opinet / OilNow / Google Maps verified)
     const DEFAULT_STATIONS = [
-      {
-        id: 'A0024786',
-        name: '부구주유소',
-        brand: 'GS칼텍스',
-        address: '경북 울진군 북면 울진북로 2092',
-        tel: '054-783-0345',
-        lat: 37.0999,
-        lng: 129.3648,
-        gasoline: 1850,
-        diesel: 1850,
-        tags: ['셀프'],
-        cardStatus: 'unverified', // eligible | over3b | unverified
-        note: '북면 최저가권 · 현장 가맹 확인 권장'
-      },
-      {
-        id: 'A0024872',
-        name: '북면농협주유소',
-        brand: 'NH-OIL',
-        address: '경북 울진군 북면 울진북로 1730',
-        tel: '054-781-5144',
-        lat: 37.0763,
-        lng: 129.3902,
-        gasoline: 1875,
-        diesel: 1875,
-        tags: ['농협'],
-        cardStatus: 'over3b',
-        note: '농협 계열 연매출 30억 초과 제한 예시'
-      },
-      {
-        id: 'A0024836',
-        name: '울진주유소',
-        brand: 'HD현대',
-        address: '경북 울진군 죽변면 동해대로 5067',
-        tel: '054-783-5185',
-        lat: 37.0694,
-        lng: 129.3944,
-        gasoline: 1895,
-        diesel: 1895,
-        tags: ['일반'],
-        cardStatus: 'eligible',
-        note: '동해대로 인접'
-      },
-      {
-        id: 'A0024801',
-        name: '울진고속주유소',
-        brand: 'SK에너지',
-        address: '경북 울진군 죽변면 동해대로 5071',
-        tel: '054-782-2803',
-        lat: 37.0706,
-        lng: 129.3951,
-        gasoline: 1915,
-        diesel: 1895,
-        tags: ['셀프', '24시', '세차'],
-        cardStatus: 'over3b',
-        note: '24시 대형 주유소(30억 초과 가정)'
-      },
-      {
-        id: 'A0024797',
-        name: '영동주유소',
-        brand: 'SK에너지',
-        address: '경북 울진군 죽변면 죽변북로 119',
-        tel: '054-781-3221',
-        lat: 37.0620,
-        lng: 129.4015,
-        gasoline: 1915,
-        diesel: 1905,
-        tags: ['일반'],
-        cardStatus: 'eligible',
-        note: '죽변면 진입로'
-      },
-      {
-        id: 'A0024856',
-        name: '봉평주유소',
-        brand: 'HD현대',
-        address: '경북 울진군 죽변면 울진북로 1181',
-        tel: '054-783-7429',
-        lat: 37.0410,
-        lng: 129.4095,
-        gasoline: 1915,
-        diesel: 1905,
-        tags: ['일반'],
-        cardStatus: 'eligible',
-        note: '봉평리 국도변'
-      },
-      {
-        id: 'A0024964',
-        name: '온양주유소',
-        brand: 'S-OIL',
-        address: '경북 울진군 울진읍 울진북로 836',
-        tel: '054-783-9500',
-        lat: 37.0143,
-        lng: 129.3987,
-        gasoline: 1900,
-        diesel: 1895,
-        tags: ['셀프'],
-        cardStatus: 'eligible',
-        note: '울진읍 북측 진입'
-      },
-      {
-        id: 'A0023864',
-        name: '울진사랑주유소',
-        brand: 'S-OIL',
-        address: '경북 울진군 울진읍 동해대로 4188',
-        tel: '054-783-8900',
-        lat: 36.9918,
-        lng: 129.4128,
-        gasoline: 1873,
-        diesel: 1863,
-        tags: ['셀프'],
-        cardStatus: 'eligible',
-        note: '방문자 후기 울진사랑카드 적립 확인'
-      },
-      {
-        id: 'A0024853',
-        name: '우리주유소',
-        brand: 'S-OIL',
-        address: '경북 울진군 울진읍 동해대로 4191',
-        tel: '054-783-0707',
-        lat: 36.9924,
-        lng: 129.4135,
-        gasoline: 1883,
-        diesel: 1883,
-        tags: ['셀프', '24시'],
-        cardStatus: 'eligible',
-        note: '야간 셀프 운영'
-      }
+      { id: 'A0024786', name: '부구주유소', brand: 'GS칼텍스', address: '경북 울진군 북면 울진북로 2092', tel: '054-783-0345', lat: 37.0999, lng: 129.3648, gasoline: 1850, diesel: 1850, tags: ['셀프'], cardStatus: 'unverified', note: '기준 데이터' },
+      { id: 'A0024872', name: '북면농협주유소', brand: 'NH-OIL', address: '경북 울진군 북면 울진북로 1730', tel: '054-781-5144', lat: 37.0763, lng: 129.3902, gasoline: 1875, diesel: 1875, tags: ['농협'], cardStatus: 'over3b', note: '기준 데이터' },
+      { id: 'A0024836', name: '울진주유소', brand: 'HD현대', address: '경북 울진군 죽변면 동해대로 5067', tel: '054-783-5185', lat: 37.0694, lng: 129.3944, gasoline: 1895, diesel: 1895, tags: ['일반'], cardStatus: 'eligible', note: '기준 데이터' },
+      { id: 'A0023864', name: '울진사랑주유소', brand: 'S-OIL', address: '경북 울진군 울진읍 동해대로 4188', tel: '054-783-8900', lat: 36.9918, lng: 129.4128, gasoline: 1873, diesel: 1863, tags: ['셀프'], cardStatus: 'eligible', note: '울진사랑카드 적립 확인' }
     ];
 
-    const STORAGE_KEY = 'uljin_fuel_prototype_v1';
+    const STORAGE_KEY = 'uljin_fuel_kakao_v1';
     const ROAD_DETOUR_FACTOR = 1.25;
 
     let state = {
@@ -504,14 +412,17 @@
       sortBy: 'net',
       selectedStationId: null,
       editingStationId: null,
-      lastSyncText: '프로토타입 기준 데이터',
+      mapType: 'roadmap',
+      isMapExpanded: false,
+      lastSyncText: '기본 데이터',
       stations: DEFAULT_STATIONS.map(s => ({ ...s }))
     };
 
-    let map = null;
-    let originMarker = null;
-    let routeLine = null;
-    let stationMarkers = [];
+    let kakaoMap = null;
+    let kakaoReady = false;
+    let mapOverlays = [];
+    let activeInfoOverlay = null;
+    let routePolyline = null;
     let costChart = null;
     let toastTimer = null;
 
@@ -520,9 +431,7 @@
       el.textContent = msg;
       el.classList.remove('hidden');
       if (toastTimer) clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => {
-        el.classList.add('hidden');
-      }, 2800);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
     }
 
     function saveState() {
@@ -539,13 +448,9 @@
           cashbackRate: state.cashbackRate,
           remainingLimit: state.remainingLimit,
           onlyEligible: state.onlyEligible,
-          sortBy: state.sortBy,
-          lastSyncText: state.lastSyncText,
-          stations: state.stations
+          sortBy: state.sortBy
         }));
-      } catch (e) {
-        // Ignore storage errors in restricted environments
-      }
+      } catch (e) {}
     }
 
     function loadState() {
@@ -553,12 +458,10 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return;
         const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.stations) && parsed.stations.length > 0) {
+        if (parsed && typeof parsed === 'object') {
           state = { ...state, ...parsed };
         }
-      } catch (e) {
-        // Ignore parse/storage errors
-      }
+      } catch (e) {}
     }
 
     function haversineKm(lat1, lng1, lat2, lng2) {
@@ -566,10 +469,7 @@
       const R = 6371;
       const dLat = toRad(lat2 - lat1);
       const dLng = toRad(lng2 - lng1);
-      const a =
-        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
-        Math.sin(dLng / 2) * Math.sin(dLng / 2);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
       return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
@@ -605,7 +505,6 @@
         return {
           ...s,
           unitPrice,
-          straightKm,
           oneWayRoadKm,
           driveKm,
           driveLiters,
@@ -630,7 +529,6 @@
 
       const nearestOverall = [...allComputed].sort((a, b) => a.oneWayRoadKm - b.oneWayRoadKm)[0] || null;
       const bestByNet = [...filtered].sort((a, b) => a.netTotalCost - b.netTotalCost)[0] || null;
-
       return { allComputed, sorted, nearestOverall, bestByNet };
     }
 
@@ -639,25 +537,9 @@
     }
 
     function statusMeta(status) {
-      if (status === 'eligible') {
-        return {
-          label: '울진사랑카드 가능 (30억 이하)',
-          short: '가능',
-          cls: 'bg-emerald-50 text-emerald-700 border-emerald-200'
-        };
-      }
-      if (status === 'over3b') {
-        return {
-          label: '캐시백 불가 (30억 초과)',
-          short: '30억초과',
-          cls: 'bg-rose-50 text-rose-700 border-rose-200'
-        };
-      }
-      return {
-        label: '가맹 확인 필요 (미적용)',
-        short: '확인필요',
-        cls: 'bg-amber-50 text-amber-700 border-amber-200'
-      };
+      if (status === 'eligible') return { label: '울진사랑카드 가능 (30억 이하)', short: '가능', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+      if (status === 'over3b') return { label: '캐시백 불가 (30억 초과)', short: '30억초과', cls: 'bg-rose-50 text-rose-700 border-rose-200' };
+      return { label: '가맹 확인 필요 (미적용)', short: '확인필요', cls: 'bg-amber-50 text-amber-700 border-amber-200' };
     }
 
     function cycleStatus(status) {
@@ -666,54 +548,135 @@
       return 'eligible';
     }
 
-    function initMap() {
-      map = L.map('map', { zoomControl: true }).setView([state.origin.lat, state.origin.lng], 12);
-      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-        attribution: 'Tiles &copy; Esri',
-        maxZoom: 18
-      }).addTo(map);
+    function initKakaoMap() {
+      if (typeof window.kakao === 'undefined' || !window.kakao.maps) {
+        document.getElementById('mapFallback').classList.remove('hidden');
+        document.getElementById('mapFallback').classList.add('flex');
+        return;
+      }
+      window.kakao.maps.load(() => {
+        try {
+          const container = document.getElementById('map');
+          kakaoMap = new kakao.maps.Map(container, {
+            center: new kakao.maps.LatLng(state.origin.lat, state.origin.lng),
+            level: 7
+          });
+          const zoomControl = new kakao.maps.ZoomControl();
+          kakaoMap.addControl(zoomControl, kakao.maps.ControlPosition.RIGHT);
 
-      map.on('click', e => {
-        state.originKey = 'custom';
-        state.origin = {
-          lat: Number(e.latlng.lat.toFixed(5)),
-          lng: Number(e.latlng.lng.toFixed(5)),
-          label: '지도에서 지정한 위치'
-        };
-        syncInputsFromState();
-        renderAll();
-        saveState();
-        showToast('출발 위치가 지도 클릭 지점으로 변경되었습니다.');
+          kakao.maps.event.addListener(kakaoMap, 'click', mouseEvent => {
+            const latlng = mouseEvent.latLng;
+            state.originKey = 'custom';
+            state.origin = {
+              lat: Number(latlng.getLat().toFixed(5)),
+              lng: Number(latlng.getLng().toFixed(5)),
+              label: '지도에서 지정한 위치'
+            };
+            syncInputsFromState();
+            renderAll(false);
+            saveState();
+            showToast('출발 위치가 지도 클릭 지점으로 변경되었습니다.');
+          });
+
+          kakaoReady = true;
+          renderAll(true);
+        } catch (err) {
+          document.getElementById('mapFallback').classList.remove('hidden');
+          document.getElementById('mapFallback').classList.add('flex');
+        }
       });
     }
 
-    function renderMap(sorted, bestByNet) {
-      if (!map) return;
+    function clearMapObjects() {
+      mapOverlays.forEach(ov => ov.setMap(null));
+      mapOverlays = [];
+      if (activeInfoOverlay) {
+        activeInfoOverlay.setMap(null);
+        activeInfoOverlay = null;
+      }
+      if (routePolyline) {
+        routePolyline.setMap(null);
+        routePolyline = null;
+      }
+    }
 
-      if (originMarker) map.removeLayer(originMarker);
-      if (routeLine) map.removeLayer(routeLine);
-      stationMarkers.forEach(m => map.removeLayer(m));
-      stationMarkers = [];
+    function showStationPopup(station) {
+      if (!kakaoReady || !kakaoMap) return;
+      if (activeInfoOverlay) {
+        activeInfoOverlay.setMap(null);
+        activeInfoOverlay = null;
+      }
+      const tripLabel = state.tripMode === 'roundtrip' ? '왕복' : '편도';
+      const navUrl = `https://map.kakao.com/link/to/${encodeURIComponent(station.name)},${station.lat},${station.lng}`;
+
+      const wrap = document.createElement('div');
+      wrap.className = 'rounded-xl border border-slate-200 bg-white p-3 text-xs shadow-lg';
+      wrap.style.minWidth = '210px';
+      wrap.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="font-bold text-slate-900">${station.name} <span class="font-normal text-slate-500">(${station.brand})</span></div>
+            <div class="mt-0.5 text-[11px] text-slate-500">${station.address || ''}</div>
+          </div>
+          <button type="button" class="popup-close rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700">✕</button>
+        </div>
+        <div class="mt-2 space-y-0.5 border-t border-slate-100 pt-2 text-[11px] text-slate-700">
+          <div>표시가: <strong>${station.unitPrice.toLocaleString()}원/L</strong> → 체감 <strong class="text-emerald-600">${Math.round(station.effectiveUnitPrice).toLocaleString()}원/L</strong></div>
+          <div>${tripLabel} ${station.driveKm.toFixed(1)}km · 이동소모 ${station.driveLiters.toFixed(2)}L (+${fmtWon(station.driveCost)})</div>
+          <div>캐시백: <strong class="text-blue-600">-${fmtWon(station.cashback)}</strong></div>
+        </div>
+        <div class="mt-2 flex justify-end">
+          <a href="${navUrl}" target="_blank" rel="noopener noreferrer" class="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700">카카오맵 길찾기 ↗</a>
+        </div>
+      `;
+      wrap.querySelector('.popup-close').addEventListener('click', () => {
+        if (activeInfoOverlay) {
+          activeInfoOverlay.setMap(null);
+          activeInfoOverlay = null;
+        }
+      });
+
+      activeInfoOverlay = new kakao.maps.CustomOverlay({
+        position: new kakao.maps.LatLng(station.lat, station.lng),
+        content: wrap,
+        yAnchor: 1.35,
+        zIndex: 40
+      });
+      activeInfoOverlay.setMap(kakaoMap);
+    }
+
+    function renderMap(sorted, bestByNet) {
+      if (!kakaoReady || !kakaoMap) return;
+      clearMapObjects();
 
       // Origin marker
-      const originIcon = L.divIcon({
-        className: '',
-        html: '<div class="custom-pin" style="background:#0f172a;">내 위치</div>',
-        iconSize: [54, 24],
-        iconAnchor: [27, 12]
+      const originEl = document.createElement('div');
+      originEl.className = 'k-pin';
+      originEl.style.background = '#0f172a';
+      originEl.textContent = '내 위치';
+      const originOv = new kakao.maps.CustomOverlay({
+        position: new kakao.maps.LatLng(state.origin.lat, state.origin.lng),
+        content: originEl,
+        yAnchor: 0.5,
+        zIndex: 30
       });
-      originMarker = L.marker([state.origin.lat, state.origin.lng], { icon: originIcon, zIndexOffset: 500 })
-        .addTo(map)
-        .bindPopup(`<strong>출발 위치</strong><br/>${state.origin.label}`);
+      originOv.setMap(kakaoMap);
+      mapOverlays.push(originOv);
 
-      const focusStation =
-        sorted.find(s => s.id === state.selectedStationId) || bestByNet || sorted[0] || null;
+      const focusStation = sorted.find(s => s.id === state.selectedStationId) || bestByNet || sorted[0] || null;
 
       if (focusStation) {
-        routeLine = L.polyline(
-          [[state.origin.lat, state.origin.lng], [focusStation.lat, focusStation.lng]],
-          { color: '#059669', weight: 3, dashArray: '6, 6', opacity: 0.85 }
-        ).addTo(map);
+        routePolyline = new kakao.maps.Polyline({
+          path: [
+            new kakao.maps.LatLng(state.origin.lat, state.origin.lng),
+            new kakao.maps.LatLng(focusStation.lat, focusStation.lng)
+          ],
+          strokeWeight: 3,
+          strokeColor: '#059669',
+          strokeOpacity: 0.85,
+          strokeStyle: 'shortdash'
+        });
+        routePolyline.setMap(kakaoMap);
       }
 
       sorted.forEach(s => {
@@ -724,36 +687,37 @@
         else if (s.cardStatus === 'eligible') bg = '#2563eb';
         else if (s.cardStatus === 'over3b') bg = '#e11d48';
 
-        const ring = isSelected ? 'box-shadow: 0 0 0 3px rgba(5,150,105,0.45), 0 2px 6px rgba(0,0,0,0.35);' : '';
-        const icon = L.divIcon({
-          className: '',
-          html: `<div class="custom-pin" style="background:${bg};${ring}">${Math.round(s.effectiveUnitPrice).toLocaleString()}원</div>`,
-          iconSize: [68, 24],
-          iconAnchor: [34, 12]
-        });
-
-        const marker = L.marker([s.lat, s.lng], {
-          icon,
-          zIndexOffset: isBest ? 400 : isSelected ? 350 : 100
-        }).addTo(map);
-
-        marker.bindPopup(
-          `<div style="min-width:170px;font-size:12px;line-height:1.45;">
-            <strong style="font-size:13px;">${s.name}</strong> (${s.brand})<br/>
-            표시가: ${s.unitPrice.toLocaleString()}원/L<br/>
-            체감단가: <strong style="color:#059669;">${Math.round(s.effectiveUnitPrice).toLocaleString()}원/L</strong><br/>
-            이동거리(${state.tripMode === 'roundtrip' ? '왕복' : '편도'}): ${s.driveKm.toFixed(1)}km (${s.driveLiters.toFixed(2)}L 소모)<br/>
-            캐시백: -${fmtWon(s.cashback)}
-          </div>`
-        );
-
-        marker.on('click', () => {
+        const pin = document.createElement('div');
+        pin.className = 'k-pin';
+        pin.style.background = bg;
+        if (isSelected) {
+          pin.style.boxShadow = '0 0 0 3px rgba(5,150,105,0.45), 0 2px 8px rgba(0,0,0,0.35)';
+        }
+        pin.textContent = `${Math.round(s.effectiveUnitPrice).toLocaleString()}원`;
+        pin.addEventListener('click', e => {
+          e.stopPropagation();
           state.selectedStationId = s.id;
           renderAll(false);
+          showStationPopup(s);
         });
 
-        stationMarkers.push(marker);
+        const ov = new kakao.maps.CustomOverlay({
+          position: new kakao.maps.LatLng(s.lat, s.lng),
+          content: pin,
+          yAnchor: 0.5,
+          zIndex: isBest ? 25 : isSelected ? 22 : 10
+        });
+        ov.setMap(kakaoMap);
+        mapOverlays.push(ov);
       });
+    }
+
+    function fitAllBounds(sorted) {
+      if (!kakaoReady || !kakaoMap || sorted.length === 0) return;
+      const bounds = new kakao.maps.LatLngBounds();
+      bounds.extend(new kakao.maps.LatLng(state.origin.lat, state.origin.lng));
+      sorted.forEach(s => bounds.extend(new kakao.maps.LatLng(s.lat, s.lng)));
+      kakaoMap.setBounds(bounds);
     }
 
     function renderChart(sorted) {
@@ -764,80 +728,49 @@
       const cashbacks = top5.map(s => Math.round(s.cashback));
 
       const ctx = document.getElementById('costChart').getContext('2d');
-      if (costChart) {
-        costChart.destroy();
-      }
+      if (costChart) costChart.destroy();
       costChart = new Chart(ctx, {
         type: 'bar',
         data: {
           labels,
           datasets: [
-            {
-              label: '주유비 (캐시백 차감 후)',
-              data: netFuelAfterCb,
-              backgroundColor: '#059669',
-              borderRadius: 4
-            },
-            {
-              label: '이동 소모 유류비',
-              data: driveCosts,
-              backgroundColor: '#f59e0b',
-              borderRadius: 4
-            },
-            {
-              label: '절감한 캐시백',
-              data: cashbacks,
-              backgroundColor: '#cbd5e1',
-              borderRadius: 4
-            }
+            { label: '주유비 (캐시백 차감 후)', data: netFuelAfterCb, backgroundColor: '#059669', borderRadius: 4 },
+            { label: '이동 소모 유류비', data: driveCosts, backgroundColor: '#f59e0b', borderRadius: 4 },
+            { label: '절감한 캐시백', data: cashbacks, backgroundColor: '#cbd5e1', borderRadius: 4 }
           ]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
           plugins: {
-            legend: {
-              position: 'bottom',
-              labels: { boxWidth: 10, font: { size: 11 } }
-            },
-            tooltip: {
-              callbacks: {
-                label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y.toLocaleString('ko-KR')}원`
-              }
-            }
+            legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } },
+            tooltip: { callbacks: { label: c => `${c.dataset.label}: ${c.parsed.y.toLocaleString('ko-KR')}원` } }
           },
           scales: {
             x: { stacked: true, grid: { display: false }, ticks: { font: { size: 11 } } },
-            y: {
-              stacked: true,
-              ticks: {
-                font: { size: 10 },
-                callback: v => (v / 1000).toFixed(0) + '천'
-              }
-            }
+            y: { stacked: true, ticks: { font: { size: 10 }, callback: v => (v / 1000).toFixed(0) + '천' } }
           }
         }
       });
     }
 
-    function renderList(sorted, bestByNet, nearestOverall) {
+    function renderList(sorted, bestByNet) {
       const listEl = document.getElementById('stationList');
       document.getElementById('stationCount').textContent = sorted.length;
 
       if (sorted.length === 0) {
-        listEl.innerHTML = `<div class="p-8 text-center text-sm text-slate-500">조건에 맞는 주유소가 없습니다. 필터를 해제하거나 주유소 가맹 상태를 변경해 보세요.</div>`;
+        listEl.innerHTML = `<div class="p-8 text-center text-sm text-slate-500">조건에 맞는 주유소가 없습니다. 필터를 해제하거나 상태를 조정해 보세요.</div>`;
         return;
       }
 
       const tripLabel = state.tripMode === 'roundtrip' ? '왕복' : '편도';
-
       listEl.innerHTML = sorted.map((s, idx) => {
         const meta = statusMeta(s.cardStatus);
         const isBest = bestByNet && s.id === bestByNet.id;
         const isSelected = state.selectedStationId === s.id;
         const isEditing = state.editingStationId === s.id;
         const diffFromBest = bestByNet ? Math.round(s.netTotalCost - bestByNet.netTotalCost) : 0;
-        const mapSearchUrl = `https://map.kakao.com/link/search/${encodeURIComponent('울진 ' + s.name)}`;
+        const navUrl = `https://map.kakao.com/link/to/${encodeURIComponent(s.name)},${s.lat},${s.lng}`;
 
         return `
           <div class="station-card cursor-pointer p-4 transition-colors ${isSelected ? 'bg-emerald-50/50' : 'hover:bg-slate-50/80'}" data-id="${s.id}">
@@ -847,35 +780,26 @@
                   <span class="inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${isBest ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700'}">${idx + 1}</span>
                   <h3 class="text-sm font-bold text-slate-900">${s.name}</h3>
                   <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">${s.brand}</span>
-                  ${s.tags.map(t => `<span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">${t}</span>`).join('')}
+                  ${(s.tags || []).map(t => `<span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">${t}</span>`).join('')}
                   <button type="button" class="btn-toggle-status rounded-full border px-2 py-0.5 text-[11px] font-semibold transition-opacity hover:opacity-80 ${meta.cls}" data-id="${s.id}" title="클릭하여 30억 초과/가능 상태 전환">
                     ${meta.label}
                   </button>
                 </div>
-                <p class="mt-1 text-xs text-slate-500">${s.address} · ${s.tel} <span class="text-slate-400">(${s.note})</span></p>
-
-                <!-- Detailed Breakdown Pills -->
+                <p class="mt-1 text-xs text-slate-500">${s.address || ''} ${s.tel ? '· ' + s.tel : ''} <span class="text-slate-400">(${s.note || ''})</span></p>
                 <div class="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
                   <span>표시단가 <strong class="text-slate-800">${s.unitPrice.toLocaleString()}원/L</strong></span>
                   <span>${tripLabel} <strong class="text-slate-800">${s.driveKm.toFixed(1)}km</strong> (소모 <strong class="text-amber-700">${s.driveLiters.toFixed(2)}L / +${fmtWon(s.driveCost)}</strong>)</span>
                   <span>캐시백 <strong class="${s.cashback > 0 ? 'text-blue-600' : 'text-slate-400'}">${s.cashback > 0 ? '-' + fmtWon(s.cashback) : '0원'}</strong></span>
                 </div>
-
                 ${isEditing ? `
                   <div class="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2.5 text-xs" onclick="event.stopPropagation()">
-                    <label class="flex items-center gap-1">휘발유
-                      <input type="number" class="edit-gasoline w-20 rounded border border-slate-300 px-1.5 py-1 text-right font-semibold" value="${s.gasoline}" />
-                    </label>
-                    <label class="flex items-center gap-1">경유
-                      <input type="number" class="edit-diesel w-20 rounded border border-slate-300 px-1.5 py-1 text-right font-semibold" value="${s.diesel}" />
-                    </label>
+                    <label class="flex items-center gap-1">휘발유 <input type="number" class="edit-gasoline w-20 rounded border border-slate-300 px-1.5 py-1 text-right font-semibold" value="${s.gasoline}" /></label>
+                    <label class="flex items-center gap-1">경유 <input type="number" class="edit-diesel w-20 rounded border border-slate-300 px-1.5 py-1 text-right font-semibold" value="${s.diesel}" /></label>
                     <button type="button" class="btn-save-price rounded-lg bg-emerald-600 px-2.5 py-1 font-semibold text-white hover:bg-emerald-700" data-id="${s.id}">저장</button>
                     <button type="button" class="btn-cancel-edit rounded-lg border border-slate-200 px-2.5 py-1 text-slate-600 hover:bg-slate-50">취소</button>
                   </div>
                 ` : ''}
               </div>
-
-              <!-- Right Price Summary -->
               <div class="flex shrink-0 flex-col items-end text-right">
                 <div class="text-base font-extrabold ${isBest ? 'text-emerald-600' : 'text-slate-900'}">
                   ${Math.round(s.effectiveUnitPrice).toLocaleString()}원<span class="text-xs font-medium text-slate-500">/L</span>
@@ -886,7 +810,7 @@
                 </div>
                 <div class="mt-2 flex items-center gap-1.5">
                   <button type="button" class="btn-edit-price rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100" data-id="${s.id}">가격수정</button>
-                  <a href="${mapSearchUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100">카카오맵 ↗</a>
+                  <a href="${navUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100">길찾기 ↗</a>
                 </div>
               </div>
             </div>
@@ -894,16 +818,19 @@
         `;
       }).join('');
 
-      // Attach listeners
       listEl.querySelectorAll('.station-card').forEach(card => {
         card.addEventListener('click', () => {
           const id = card.getAttribute('data-id');
           state.selectedStationId = id;
           const st = sorted.find(x => x.id === id);
-          if (st && map) {
-            map.panTo([st.lat, st.lng], { animate: true });
+          if (st && kakaoReady && kakaoMap) {
+            kakaoMap.setLevel(4, { animate: true });
+            kakaoMap.panTo(new kakao.maps.LatLng(st.lat, st.lng));
+            renderAll(false);
+            showStationPopup(st);
+          } else {
+            renderAll(false);
           }
-          renderAll(false);
         });
       });
 
@@ -914,8 +841,7 @@
           const target = state.stations.find(x => x.id === id);
           if (target) {
             target.cardStatus = cycleStatus(target.cardStatus);
-            saveState();
-            renderAll();
+            renderAll(false);
             showToast(`${target.name}: '${statusMeta(target.cardStatus).label}' 상태로 변경됨`);
           }
         });
@@ -942,9 +868,8 @@
             target.gasoline = Math.round(gVal);
             target.diesel = Math.round(dVal);
             state.editingStationId = null;
-            saveState();
-            renderAll();
-            showToast(`${target.name} 유가가 업데이트되었습니다.`);
+            renderAll(false);
+            showToast(`${target.name} 유가가 수정되었습니다.`);
           } else {
             showToast('올바른 유가(500원 초과)를 입력해 주세요.');
           }
@@ -970,12 +895,10 @@
         document.getElementById('kpiDrivePenalty').textContent = '-';
         return;
       }
-
       const tripLabel = state.tripMode === 'roundtrip' ? '왕복' : '편도';
       document.getElementById('kpiBestName').textContent = `${bestByNet.name} (${bestByNet.brand})`;
       document.getElementById('kpiBestBadge').textContent = statusMeta(bestByNet.cardStatus).short;
       document.getElementById('kpiBestMeta').textContent = `${tripLabel} ${bestByNet.driveKm.toFixed(1)}km · 이동 소모 ${bestByNet.driveLiters.toFixed(2)}L`;
-
       document.getElementById('kpiBestUnit').textContent = `${Math.round(bestByNet.effectiveUnitPrice).toLocaleString()}원/L`;
       document.getElementById('kpiBestNetTotal').textContent = `실질 ${fmtWon(bestByNet.netTotalCost)} (${bestByNet.liters.toFixed(1)}L 기준)`;
 
@@ -993,19 +916,15 @@
 
     function syncInputsFromState() {
       document.getElementById('originPreset').value = state.originKey;
-      document.getElementById('originCoordsText').textContent =
-        `좌표: ${state.origin.lat.toFixed(4)}, ${state.origin.lng.toFixed(4)} · ${state.origin.label}`;
-
+      document.getElementById('originCoordsText').textContent = `좌표: ${state.origin.lat.toFixed(4)}, ${state.origin.lng.toFixed(4)} · ${state.origin.label}`;
       document.getElementById('fuelEcoRange').value = Math.min(Math.max(state.fuelEconomy, 5), 30);
       document.getElementById('fuelEcoInput').value = state.fuelEconomy;
       document.getElementById('fuelEcoBadge').textContent = `${Number(state.fuelEconomy).toFixed(1)} km/L`;
 
       const activeBtn = 'rounded-lg bg-white py-1.5 text-xs font-bold text-slate-900 shadow-sm';
       const inactiveBtn = 'rounded-lg py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900';
-
       document.getElementById('btnRoundtrip').className = state.tripMode === 'roundtrip' ? activeBtn : inactiveBtn;
       document.getElementById('btnOneway').className = state.tripMode === 'oneway' ? activeBtn : inactiveBtn;
-
       document.getElementById('btnGasoline').className = state.fuelType === 'gasoline' ? activeBtn : inactiveBtn;
       document.getElementById('btnDiesel').className = state.fuelType === 'diesel' ? activeBtn : inactiveBtn;
 
@@ -1026,23 +945,68 @@
       document.getElementById('onlyEligibleToggle').checked = state.onlyEligible;
       document.getElementById('sortSelect').value = state.sortBy;
       document.getElementById('lastSyncBadge').textContent = state.lastSyncText;
+
+      const activeTab = 'rounded-md bg-white px-2.5 py-1 font-bold text-slate-900 shadow-xs';
+      const inactiveTab = 'rounded-md px-2.5 py-1 font-medium text-slate-600 hover:text-slate-900';
+      document.getElementById('btnMapRoadmap').className = state.mapType === 'roadmap' ? activeTab : inactiveTab;
+      document.getElementById('btnMapSkyview').className = state.mapType === 'skyview' ? activeTab : inactiveTab;
     }
 
     function renderAll(recenter = false) {
       const { sorted, nearestOverall, bestByNet } = computeStations();
-      if (!state.selectedStationId && bestByNet) {
-        state.selectedStationId = bestByNet.id;
-      }
+      if (!state.selectedStationId && bestByNet) state.selectedStationId = bestByNet.id;
       renderKpis(bestByNet, nearestOverall);
       renderMap(sorted, bestByNet);
       renderChart(sorted);
-      renderList(sorted, bestByNet, nearestOverall);
-      if (recenter && map) {
-        map.setView([state.origin.lat, state.origin.lng], 12);
+      renderList(sorted, bestByNet);
+      if (recenter && kakaoReady && kakaoMap) {
+        kakaoMap.setCenter(new kakao.maps.LatLng(state.origin.lat, state.origin.lng));
       }
-      if (window.lucide) {
-        lucide.createIcons();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    async function loadLiveStationsJson(showNotice = false) {
+      try {
+        const res = await fetch('./stations.json?t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) return;
+        const payload = await res.json();
+        const list = Array.isArray(payload) ? payload : payload.stations;
+        if (Array.isArray(list) && list.length > 0) {
+          state.stations = list;
+          state.lastSyncText = payload.updatedAt ? `실시간 자동 갱신: ${payload.updatedAt}` : 'stations.json 반영됨';
+          syncInputsFromState();
+          renderAll(false);
+          if (showNotice) showToast(`최신 울진군 주유소 ${list.length}곳 데이터를 불러왔습니다.`);
+        }
+      } catch (e) {
+        state.lastSyncText = '기본 참고 데이터';
+        syncInputsFromState();
       }
+    }
+
+    function toggleMapFullscreen() {
+      state.isMapExpanded = !state.isMapExpanded;
+      const card = document.getElementById('mapCard');
+      const backdrop = document.getElementById('mapBackdrop');
+      const label = document.getElementById('btnMapExpandLabel');
+      card.classList.toggle('map-fullscreen', state.isMapExpanded);
+      backdrop.classList.toggle('hidden', !state.isMapExpanded);
+      label.textContent = state.isMapExpanded ? '원래 크기' : '크게 보기';
+      if (kakaoReady && kakaoMap) {
+        setTimeout(() => {
+          kakaoMap.relayout();
+          kakaoMap.setCenter(new kakao.maps.LatLng(state.origin.lat, state.origin.lng));
+        }, 60);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast('현재 주유소 JSON이 복사되었습니다.'); } catch (e) {}
+      document.body.removeChild(ta);
     }
 
     function bindEvents() {
@@ -1059,7 +1023,7 @@
 
       document.getElementById('btnUseGps').addEventListener('click', () => {
         if (!navigator.geolocation) {
-          showToast('이 브라우저에서는 GPS를 지원하지 않습니다. 지도 클릭으로 위치를 지정해 주세요.');
+          showToast('이 브라우저에서는 GPS를 지원하지 않습니다. 지도를 클릭해 출발지를 지정해 주세요.');
           return;
         }
         showToast('현재 GPS 위치를 확인하는 중...');
@@ -1076,9 +1040,7 @@
             saveState();
             showToast('GPS 현재 위치로 출발지가 업데이트되었습니다.');
           },
-          () => {
-            showToast('위치 권한이 차단되어 있습니다. 프리셋을 선택하거나 지도를 직접 클릭해 주세요.');
-          },
+          () => showToast('위치 권한이 차단되어 있습니다. 프리셋을 선택하거나 지도를 클릭해 주세요.'),
           { timeout: 6000 }
         );
       });
@@ -1087,7 +1049,7 @@
         btn.addEventListener('click', () => {
           state.fuelEconomy = Number(btn.getAttribute('data-eco'));
           syncInputsFromState();
-          renderAll();
+          renderAll(false);
           saveState();
         });
       });
@@ -1097,160 +1059,89 @@
         if (!isNaN(num) && num >= 3 && num <= 40) {
           state.fuelEconomy = num;
           syncInputsFromState();
-          renderAll();
+          renderAll(false);
           saveState();
         }
       };
       document.getElementById('fuelEcoRange').addEventListener('input', e => onEcoChange(e.target.value));
       document.getElementById('fuelEcoInput').addEventListener('input', e => onEcoChange(e.target.value));
 
-      document.getElementById('btnRoundtrip').addEventListener('click', () => {
-        state.tripMode = 'roundtrip';
-        syncInputsFromState();
-        renderAll();
-        saveState();
-      });
-      document.getElementById('btnOneway').addEventListener('click', () => {
-        state.tripMode = 'oneway';
-        syncInputsFromState();
-        renderAll();
-        saveState();
-      });
-
-      document.getElementById('btnGasoline').addEventListener('click', () => {
-        state.fuelType = 'gasoline';
-        syncInputsFromState();
-        renderAll();
-        saveState();
-      });
-      document.getElementById('btnDiesel').addEventListener('click', () => {
-        state.fuelType = 'diesel';
-        syncInputsFromState();
-        renderAll();
-        saveState();
-      });
-
-      document.getElementById('modeLiters').addEventListener('change', () => {
-        state.refuelMode = 'liters';
-        syncInputsFromState();
-        renderAll();
-        saveState();
-      });
-      document.getElementById('modeAmount').addEventListener('change', () => {
-        state.refuelMode = 'amount';
-        syncInputsFromState();
-        renderAll();
-        saveState();
-      });
+      document.getElementById('btnRoundtrip').addEventListener('click', () => { state.tripMode = 'roundtrip'; syncInputsFromState(); renderAll(false); saveState(); });
+      document.getElementById('btnOneway').addEventListener('click', () => { state.tripMode = 'oneway'; syncInputsFromState(); renderAll(false); saveState(); });
+      document.getElementById('btnGasoline').addEventListener('click', () => { state.fuelType = 'gasoline'; syncInputsFromState(); renderAll(false); saveState(); });
+      document.getElementById('btnDiesel').addEventListener('click', () => { state.fuelType = 'diesel'; syncInputsFromState(); renderAll(false); saveState(); });
+      document.getElementById('modeLiters').addEventListener('change', () => { state.refuelMode = 'liters'; syncInputsFromState(); renderAll(false); saveState(); });
+      document.getElementById('modeAmount').addEventListener('change', () => { state.refuelMode = 'amount'; syncInputsFromState(); renderAll(false); saveState(); });
 
       const onLitersChange = val => {
         const num = parseFloat(val);
-        if (!isNaN(num) && num >= 5 && num <= 150) {
-          state.refuelLiters = num;
-          syncInputsFromState();
-          renderAll();
-          saveState();
-        }
+        if (!isNaN(num) && num >= 5 && num <= 150) { state.refuelLiters = num; syncInputsFromState(); renderAll(false); saveState(); }
       };
       document.getElementById('refuelLitersRange').addEventListener('input', e => onLitersChange(e.target.value));
       document.getElementById('refuelLitersInput').addEventListener('input', e => onLitersChange(e.target.value));
 
       const onAmountChange = val => {
         const num = parseFloat(val);
-        if (!isNaN(num) && num >= 10000 && num <= 300000) {
-          state.refuelAmount = num;
-          syncInputsFromState();
-          renderAll();
-          saveState();
-        }
+        if (!isNaN(num) && num >= 10000 && num <= 300000) { state.refuelAmount = num; syncInputsFromState(); renderAll(false); saveState(); }
       };
       document.getElementById('refuelAmountRange').addEventListener('input', e => onAmountChange(e.target.value));
       document.getElementById('refuelAmountInput').addEventListener('input', e => onAmountChange(e.target.value));
 
       document.querySelectorAll('.cb-preset').forEach(btn => {
-        btn.addEventListener('click', () => {
-          state.cashbackRate = Number(btn.getAttribute('data-cb'));
-          syncInputsFromState();
-          renderAll();
-          saveState();
-        });
+        btn.addEventListener('click', () => { state.cashbackRate = Number(btn.getAttribute('data-cb')); syncInputsFromState(); renderAll(false); saveState(); });
       });
 
       const onCbChange = val => {
         const num = parseFloat(val);
-        if (!isNaN(num) && num >= 0 && num <= 30) {
-          state.cashbackRate = num;
-          syncInputsFromState();
-          renderAll();
-          saveState();
-        }
+        if (!isNaN(num) && num >= 0 && num <= 30) { state.cashbackRate = num; syncInputsFromState(); renderAll(false); saveState(); }
       };
       document.getElementById('cashbackRange').addEventListener('input', e => onCbChange(e.target.value));
       document.getElementById('cashbackInput').addEventListener('input', e => onCbChange(e.target.value));
 
       document.getElementById('remainingLimitInput').addEventListener('input', e => {
         const num = parseFloat(e.target.value);
-        if (!isNaN(num) && num >= 0) {
-          state.remainingLimit = num;
-          renderAll();
-          saveState();
-        }
+        if (!isNaN(num) && num >= 0) { state.remainingLimit = num; renderAll(false); saveState(); }
       });
 
-      document.getElementById('onlyEligibleToggle').addEventListener('change', e => {
-        state.onlyEligible = e.target.checked;
-        renderAll();
-        saveState();
-      });
+      document.getElementById('onlyEligibleToggle').addEventListener('change', e => { state.onlyEligible = e.target.checked; renderAll(false); saveState(); });
+      document.getElementById('sortSelect').addEventListener('change', e => { state.sortBy = e.target.value; renderAll(false); saveState(); });
 
-      document.getElementById('sortSelect').addEventListener('change', e => {
-        state.sortBy = e.target.value;
-        renderAll();
-        saveState();
+      // Map controls
+      document.getElementById('btnMapRoadmap').addEventListener('click', () => {
+        state.mapType = 'roadmap';
+        syncInputsFromState();
+        if (kakaoReady && kakaoMap) kakaoMap.setMapTypeId(kakao.maps.MapTypeId.ROADMAP);
+      });
+      document.getElementById('btnMapSkyview').addEventListener('click', () => {
+        state.mapType = 'skyview';
+        syncInputsFromState();
+        if (kakaoReady && kakaoMap) kakaoMap.setMapTypeId(kakao.maps.MapTypeId.HYBRID);
+      });
+      document.getElementById('btnFitBounds').addEventListener('click', () => {
+        const { sorted } = computeStations();
+        fitAllBounds(sorted);
+      });
+      document.getElementById('btnMapExpand').addEventListener('click', toggleMapFullscreen);
+      document.getElementById('mapBackdrop').addEventListener('click', () => {
+        if (state.isMapExpanded) toggleMapFullscreen();
       });
 
       // Modal controls
       const modal = document.getElementById('dataModal');
-      document.getElementById('btnOpenDataModal').addEventListener('click', () => {
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-      });
-      document.getElementById('btnCloseDataModal').addEventListener('click', () => {
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-      });
-      modal.addEventListener('click', e => {
-        if (e.target === modal) {
-          modal.classList.add('hidden');
-          modal.classList.remove('flex');
-        }
-      });
+      document.getElementById('btnOpenDataModal').addEventListener('click', () => { modal.classList.remove('hidden'); modal.classList.add('flex'); });
+      document.getElementById('btnCloseDataModal').addEventListener('click', () => { modal.classList.add('hidden'); modal.classList.remove('flex'); });
+      modal.addEventListener('click', e => { if (e.target === modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); } });
 
-      document.getElementById('btnSimulateSync').addEventListener('click', () => {
-        const now = new Date();
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mm = String(now.getMinutes()).padStart(2, '0');
-        state.lastSyncText = `가맹점 Diff 확인 완료 (${hh}:${mm})`;
-        // Simulate verifying 부구주유소 status as eligible in sync demo
-        const bugu = state.stations.find(s => s.id === 'A0024786');
-        if (bugu && bugu.cardStatus === 'unverified') {
-          bugu.cardStatus = 'eligible';
-          bugu.note = '동기화 시뮬레이션으로 가맹 확인됨';
-        }
-        syncInputsFromState();
-        renderAll();
-        saveState();
+      document.getElementById('btnReloadLiveJson').addEventListener('click', () => {
+        loadLiveStationsJson(true);
         modal.classList.add('hidden');
         modal.classList.remove('flex');
-        showToast('조폐공사 가맹점 Diff 동기화 시뮬레이션이 반영되었습니다.');
       });
 
       document.getElementById('btnExportJson').addEventListener('click', () => {
         const text = JSON.stringify(state.stations, null, 2);
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text)
-            .then(() => showToast('현재 주유소 JSON이 클립보드에 복사되었습니다.'))
-            .catch(() => fallbackCopy(text));
+          navigator.clipboard.writeText(text).then(() => showToast('현재 주유소 JSON이 복사되었습니다.')).catch(() => fallbackCopy(text));
         } else {
           fallbackCopy(text);
         }
@@ -1258,94 +1149,50 @@
 
       document.getElementById('btnImportJson').addEventListener('click', () => {
         const raw = document.getElementById('jsonImportArea').value.trim();
-        if (!raw) {
-          showToast('JSON 데이터를 먼저 입력해 주세요.');
-          return;
-        }
+        if (!raw) { showToast('JSON 데이터를 먼저 입력해 주세요.'); return; }
         try {
           const arr = JSON.parse(raw);
-          if (!Array.isArray(arr) || arr.length === 0) throw new Error('invalid');
-          const valid = arr.every(x => x.id && x.name && typeof x.lat === 'number' && typeof x.lng === 'number');
-          if (!valid) throw new Error('missing fields');
-          state.stations = arr;
+          const list = Array.isArray(arr) ? arr : arr.stations;
+          if (!Array.isArray(list) || list.length === 0) throw new Error('invalid');
+          state.stations = list;
           state.lastSyncText = '사용자 JSON 반영됨';
           syncInputsFromState();
-          renderAll();
-          saveState();
+          renderAll(false);
           modal.classList.add('hidden');
           modal.classList.remove('flex');
-          showToast(`주유소 ${arr.length}건 데이터를 불러왔습니다.`);
+          showToast(`주유소 ${list.length}건 데이터를 불러왔습니다.`);
         } catch (err) {
-          showToast('JSON 형식이 올바르지 않습니다. (id, name, lat, lng 필수)');
+          showToast('JSON 형식이 올바르지 않습니다.');
         }
       });
 
       document.getElementById('btnResetAll').addEventListener('click', () => {
         try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
-        state = {
-          originKey: 'bugu',
-          origin: { ...ORIGIN_PRESETS.bugu },
-          fuelType: 'gasoline',
-          refuelMode: 'liters',
-          refuelLiters: 50,
-          refuelAmount: 80000,
-          fuelEconomy: 13.5,
-          tripMode: 'roundtrip',
-          cashbackRate: 12,
-          remainingLimit: 1000000,
-          onlyEligible: false,
-          sortBy: 'net',
-          selectedStationId: null,
-          editingStationId: null,
-          lastSyncText: '프로토타입 기준 데이터',
-          stations: DEFAULT_STATIONS.map(s => ({ ...s }))
-        };
+        state.originKey = 'bugu';
+        state.origin = { ...ORIGIN_PRESETS.bugu };
+        state.fuelType = 'gasoline';
+        state.refuelMode = 'liters';
+        state.refuelLiters = 50;
+        state.refuelAmount = 80000;
+        state.fuelEconomy = 13.5;
+        state.tripMode = 'roundtrip';
+        state.cashbackRate = 12;
+        state.remainingLimit = 1000000;
+        state.onlyEligible = false;
+        state.sortBy = 'net';
         syncInputsFromState();
         renderAll(true);
-        showToast('초기 울진군 기본 데이터로 복원되었습니다.');
+        showToast('설정이 기본값으로 초기화되었습니다.');
       });
-    }
-
-    function fallbackCopy(text) {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      document.body.appendChild(ta);
-      ta.select();
-      try {
-        document.execCommand('copy');
-        showToast('현재 주유소 JSON이 복사되었습니다.');
-      } catch (e) {
-        showToast('복사에 실패했습니다.');
-      }
-      document.body.removeChild(ta);
-    }
-
-    async function loadLiveStationsJson() {
-      try {
-        const res = await fetch('./stations.json?t=' + Date.now(), { cache: 'no-store' });
-        if (!res.ok) return;
-        const payload = await res.json();
-        const list = Array.isArray(payload) ? payload : payload.stations;
-        if (Array.isArray(list) && list.length > 0) {
-          state.stations = list;
-          state.lastSyncText = payload.updatedAt
-            ? `실시간 자동 갱신: ${payload.updatedAt}`
-            : 'stations.json 자동 반영됨';
-          syncInputsFromState();
-          renderAll(false);
-        }
-      } catch (e) {
-        // Fallback to built-in default or localStorage stations
-      }
     }
 
     window.addEventListener('DOMContentLoaded', () => {
       loadState();
-      initMap();
       syncInputsFromState();
       bindEvents();
-      renderAll(true);
-      loadLiveStationsJson();
+      initKakaoMap();
+      renderAll(false);
+      loadLiveStationsJson(false);
     });
   </script>
 </body>
