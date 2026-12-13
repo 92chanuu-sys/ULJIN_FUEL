@@ -36,6 +36,20 @@ DEFAULT_OVER3B_PDF_URL = (
     "https://www.uljin.go.kr/upload_data/board_data/BBS_0000130/179245450751837.pdf"
 )
 
+# 일반 지역명/업종명/표 헤더 등 오매칭 방지용 제외어
+GENERIC_MERCHANT_STOPWORDS = {
+    "울진", "울진군", "울진읍", "평해", "평해읍", "북면", "근남", "근남면",
+    "매화", "매화면", "기성", "기성면", "온정", "온정면", "죽변", "죽변면",
+    "후포", "후포면", "금강송", "금강송면", "읍내리", "월변", "연지리",
+    "노음리", "부구리", "후정리", "금음리", "덕신리",
+    "기존", "신규", "연번", "가맹점명", "가맹점", "주소", "비고", "안내",
+    "울진사랑카드", "사랑카드", "캐시백", "결제만가능", "지급불가", "초과",
+    "농협", "축협", "수협", "조합", "농업협동조합", "수산업협동조합",
+    "주식회사", "유한회사", "영농조합법인", "농업회사법인", "의료법인",
+    "식자재마트", "하나로마트", "마트", "유통", "카페", "호텔", "온천",
+    "의료원", "장례식장", "렌트카", "식품", "축산", "수산", "주류", "지점", "지소",
+}
+
 BROWSER_HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -89,7 +103,7 @@ def normalize_phone(tel: Optional[str]) -> str:
 def normalize_name(name: Optional[str]) -> str:
     if not name:
         return ""
-    s = re.sub(r"\(주\)|주식회사|주유소|충전소|셀프|self|Self", "", str(name))
+    s = re.sub(r"\(주\)|㈜|주식회사|유한회사|주유소|충전소|셀프|self|Self", "", str(name))
     return re.sub(r"[^0-9a-zA-Z가-힣]", "", s).lower()
 
 
@@ -358,14 +372,12 @@ def discover_latest_over3b_pdf_url() -> List[str]:
         r = requests.get(ULJIN_CARD_INFO_URL, headers=BROWSER_HEADERS, timeout=15)
         r.encoding = r.apparent_encoding or "utf-8"
         if r.status_code == 200 and r.text:
-            # 1) 링크 텍스트나 주변에 '30억'이 포함된 <a> 태그 우선 탐색
             for m in re.finditer(r'<a\b[^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)</a>', r.text, re.I | re.S):
                 href, inner = m.group(1).strip(), re.sub(r"<[^>]+>", "", m.group(2))
                 if "30억" in inner or ("BBS_0000130" in href and href.lower().endswith(".pdf")):
                     full_url = urljoin("https://www.uljin.go.kr/", href)
                     if full_url not in candidates:
                         candidates.append(full_url)
-            # 2) 페이지 내 BBS_0000130/*.pdf 직접 링크 탐색
             for m in re.finditer(r'https?://[^\s"\'<>]+BBS_0000130/[^\s"\'<>]+\.pdf', r.text, re.I):
                 u = m.group(0)
                 if u not in candidates:
@@ -383,10 +395,6 @@ def discover_latest_over3b_pdf_url() -> List[str]:
 
 
 def download_over3b_pdf() -> Tuple[Optional[bytes], str, str]:
-    """
-    반환: (pdf_bytes, source_type, source_url_or_path)
-      source_type: "live_pdf" | "local_pdf" | "none"
-    """
     urls = discover_latest_over3b_pdf_url()
     for url in urls:
         try:
@@ -398,7 +406,6 @@ def download_over3b_pdf() -> Tuple[Optional[bytes], str, str]:
         except Exception as exc:
             print(f"[WARN] PDF 다운로드 실패 ({url}): {exc}")
 
-    # 해외 IP 차단 등으로 직접 다운로드 실패 시 저장소 내 로컬 PDF(PC 동기화분) 확인
     local_pdf = Path("over3b_uljin.pdf")
     if local_pdf.exists():
         data = local_pdf.read_bytes()
@@ -412,8 +419,7 @@ def download_over3b_pdf() -> Tuple[Optional[bytes], str, str]:
 def extract_text_from_pdf_bytes(pdf_bytes: bytes) -> Tuple[str, str]:
     """
     1단계: pypdf 텍스트 추출 시도
-    2단계: 한글/주유소 키워드 부족 시 pdftoppm + tesseract(kor+eng) 무료 OCR 자동 폴백
-    반환: (extracted_text, method)
+    2단계: 한글/주유소 키워드 부족 시 pdftoppm(300 DPI) + tesseract(kor+eng) 무료 OCR 자동 폴백
     """
     pypdf_text = ""
     try:
@@ -431,7 +437,6 @@ def extract_text_from_pdf_bytes(pdf_bytes: bytes) -> Tuple[str, str]:
         print(f"[INFO] PDF 텍스트 직접 추출 성공 (한글 {korean_chars}자)")
         return pypdf_text, "pypdf"
 
-    # OCR 폴백
     pdftoppm = shutil.which("pdftoppm")
     tesseract = shutil.which("tesseract")
     if not pdftoppm or not tesseract:
@@ -446,14 +451,14 @@ def extract_text_from_pdf_bytes(pdf_bytes: bytes) -> Tuple[str, str]:
             img_prefix = Path(tmpdir) / "page"
 
             subprocess.run(
-                [pdftoppm, "-png", "-r", "250", str(pdf_path), str(img_prefix)],
+                [pdftoppm, "-png", "-r", "300", str(pdf_path), str(img_prefix)],
                 check=True,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.PIPE,
                 timeout=60,
             )
             png_files = sorted(Path(tmpdir).glob("page-*.png"))
-            print(f"[INFO] 이미지/스캔 PDF 감지 -> OCR 실행 ({len(png_files)}페이지)")
+            print(f"[INFO] 이미지/스캔 PDF 감지 -> 고해상도(300DPI) OCR 실행 ({len(png_files)}페이지)")
             for img in png_files:
                 res = subprocess.run(
                     [tesseract, str(img), "stdout", "-l", "kor+eng", "--psm", "6"],
@@ -476,8 +481,9 @@ def extract_text_from_pdf_bytes(pdf_bytes: bytes) -> Tuple[str, str]:
 def parse_over3b_pdf_clues(raw_text: str) -> Dict[str, Any]:
     """
     PDF 텍스트(또는 OCR 텍스트)에서
-      1) 도로명/지번 주소 키 목록 (예: '울진북로331', '동해대로4348', '기성면290-1')
-      2) 주유소/충전소 명칭 후보 목록 (예: '영덕울진축산농협울진지점주유소', '성류굴주유소')
+      1) 도로명/지번 주소 키 목록 (예: '울진북로331', '울진중앙로33', '기성면290-1')
+      2) 주유소/충전소 명칭 후보 목록
+      3) '주유소' 글자가 빠진 법인/상호 후보 목록 (예: '(주)에스에스' -> '에스에스')
     을 추출.
     """
     text = re.sub(r"[\t\r]+", " ", raw_text or "")
@@ -491,14 +497,35 @@ def parse_over3b_pdf_clues(raw_text: str) -> Dict[str, Any]:
     for m in re.finditer(r"((?:울진읍|평해읍|북면|근남면|매화면|기성면|온정면|죽변면|후포면|금강송면)\s*\d+(?:-\d+)?)", text):
         road_keys.add(re.sub(r"\s+", "", m.group(1)))
 
-    # 2) 주유소 / 충전소 포함 토큰 추출
+    # 2) 주유소/충전소 명칭 후보 + 3) 일반 법인/가맹점명 후보 추출
     gas_names = set()
-    for line in re.split(r"[\n\.\|]+", text):
+    all_merchants = set()
+
+    for line in re.split(r"[\n\|]+", text):
         cleaned = re.sub(r"^\s*\d{1,3}[\.\)\s]+", "", line).strip()
         if not cleaned:
             continue
+
+        # (주)OOO / 주식회사 OOO 형태 우선 추출 (예: '(주)에스에스')
+        for m in re.finditer(r"(?:\(주\)|㈜|주식회사)\s*([가-힣a-zA-Z0-9]{2,20})", cleaned):
+            corp = m.group(0).strip()
+            stem = normalize_name(corp)
+            if len(stem) >= 3 and stem not in GENERIC_MERCHANT_STOPWORDS:
+                all_merchants.add(corp)
+
+        # 주소(울진읍/북면/평해읍 등) 앞부분을 가맹점명으로 분리
+        before_addr = re.split(
+            r"\s+(?:울진읍|평해읍|북면|근남면|매화면|기성면|온정면|죽변면|후포면|금강송면)\b",
+            cleaned,
+            maxsplit=1,
+        )[0].strip()
+        before_addr = re.sub(r"\s+(?:기존|신규)$", "", before_addr).strip()
+        if before_addr:
+            stem = normalize_name(before_addr)
+            if 3 <= len(stem) <= 20 and stem not in GENERIC_MERCHANT_STOPWORDS:
+                all_merchants.add(before_addr)
+
         if any(k in cleaned for k in ("주유소", "충전소")):
-            # 괄호 안 별칭도 함께 추출 (예: NH-OIL 울진농협주유소)
             for part in re.split(r"[,;/]", cleaned):
                 p = part.strip()
                 if any(k in p for k in ("주유소", "충전소")):
@@ -509,6 +536,7 @@ def parse_over3b_pdf_clues(raw_text: str) -> Dict[str, Any]:
     return {
         "roadKeys": sorted(road_keys),
         "gasNames": sorted(gas_names),
+        "allMerchants": sorted(all_merchants),
     }
 
 
@@ -522,13 +550,13 @@ def is_matched_in_over3b_pdf(station: Dict[str, Any], pdf_clues: Dict[str, Any])
 
     road_keys = set(pdf_clues.get("roadKeys", []))
     gas_names = pdf_clues.get("gasNames", [])
+    all_merchants = pdf_clues.get("allMerchants", [])
 
     # 1) 도로명/지번 주소 핵심 키 완전 일치 (OCR 오타에 가장 강함)
     st_road_key = extract_road_address_key(station.get("address"))
     if st_road_key and st_road_key in road_keys:
         return f"주소 일치({st_road_key})"
 
-    # 2) 주유소/충전소 명칭 비교
     st_name_raw = str(station.get("name") or "").strip()
     st_stem = normalize_name(st_name_raw)
     st_compact = normalize_compact(st_name_raw)
@@ -536,33 +564,38 @@ def is_matched_in_over3b_pdf(station: Dict[str, Any], pdf_clues: Dict[str, Any])
     if len(st_stem) < 2:
         return None
 
+    # 2) 주유소/충전소 명칭 비교
     for raw_pdf_name in gas_names:
         pdf_compact = normalize_compact(raw_pdf_name)
         pdf_stem = normalize_name(raw_pdf_name)
         if not pdf_stem or len(pdf_stem) < 2:
             continue
-        # 정확 일치 또는 충분한 길이(3자 이상)의 포함 일치
         if st_stem == pdf_stem or (st_compact and st_compact == pdf_compact):
             return f"명칭 일치({raw_pdf_name})"
         if len(st_stem) >= 3 and len(pdf_stem) >= 3:
             if st_stem in pdf_stem or pdf_stem in st_stem:
                 return f"명칭 부분일치({raw_pdf_name})"
 
+    # 3) PDF에 '주유소' 단어 없이 법인/상호명만 적힌 경우 (예: PDF '(주)에스에스' <-> 오피넷 '(주)에스에스 월변주유소')
+    if len(st_stem) >= 3:
+        for raw_merchant in all_merchants:
+            m_stem = normalize_name(raw_merchant)
+            if len(m_stem) < 3 or m_stem in GENERIC_MERCHANT_STOPWORDS:
+                continue
+            if m_stem == st_stem or (len(m_stem) >= 3 and m_stem in st_stem):
+                return f"법인/상호 일치({raw_merchant})"
+
     return None
 
 
 def load_over3b_pdf_clues() -> Tuple[Dict[str, Any], Dict[str, Any]]:
-    """
-    울진군청 30억 초과 PDF를 내려받아 파싱하고, 실패 시 캐시(over3b_pdf_cache.json) 사용.
-    반환: (pdf_clues, meta_dict)
-    """
     cache_path = Path("over3b_pdf_cache.json")
     pdf_bytes, src_type, src_ref = download_over3b_pdf()
 
     if pdf_bytes:
         raw_text, method = extract_text_from_pdf_bytes(pdf_bytes)
         clues = parse_over3b_pdf_clues(raw_text)
-        if clues["roadKeys"] or clues["gasNames"]:
+        if clues["roadKeys"] or clues["gasNames"] or clues["allMerchants"]:
             meta = {
                 "synced": True,
                 "source": src_type,
@@ -570,6 +603,7 @@ def load_over3b_pdf_clues() -> Tuple[Dict[str, Any], Dict[str, Any]]:
                 "method": method,
                 "roadKeyCount": len(clues["roadKeys"]),
                 "gasNameCount": len(clues["gasNames"]),
+                "merchantCount": len(clues["allMerchants"]),
                 "updatedAt": datetime.now(KST).strftime("%Y-%m-%d %H:%M KST"),
             }
             cache_path.write_text(
@@ -578,7 +612,8 @@ def load_over3b_pdf_clues() -> Tuple[Dict[str, Any], Dict[str, Any]]:
             )
             print(
                 f"[INFO] 30억 초과 PDF 파싱 완료 ({method}): "
-                f"주소키 {len(clues['roadKeys'])}개, 주유소/충전소 후보 {len(clues['gasNames'])}개"
+                f"주소키 {len(clues['roadKeys'])}개, 주유소 후보 {len(clues['gasNames'])}개, "
+                f"법인/상호 후보 {len(clues['allMerchants'])}개"
             )
             return clues, meta
         print("[WARN] PDF에서 유효한 텍스트를 추출하지 못했습니다. 캐시를 확인합니다.")
@@ -591,7 +626,7 @@ def load_over3b_pdf_clues() -> Tuple[Dict[str, Any], Dict[str, Any]]:
             meta["source"] = "cache"
             print(
                 f"[INFO] 기존 캐시 over3b_pdf_cache.json 사용 "
-                f"(주소키 {len(clues.get('roadKeys', []))}개, 주유소 후보 {len(clues.get('gasNames', []))}개)"
+                f"(주소키 {len(clues.get('roadKeys', []))}개, 법인/상호 {len(clues.get('allMerchants', []))}개)"
             )
             return clues, meta
         except Exception as exc:
@@ -663,6 +698,7 @@ def main() -> None:
             card_status = "over3b"
             note = f"울진군청 30억 초과 공식 PDF 등재 ({pdf_match_reason})"
             pdf_matched_names.append(st["name"])
+            print(f"[INFO]   └ PDF 매칭: {st['name']} -> {pdf_match_reason}")
 
         # 3) 사용자 수동 오버라이드 (overrides.json)
         if uid in overrides:
