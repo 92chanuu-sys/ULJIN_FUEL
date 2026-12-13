@@ -3,11 +3,12 @@
 울진군 실시간 유가(오피넷) + 울진사랑카드 가맹점(한국조폐공사 통합 가맹점 API)
 자동 동기화 스크립트 -> stations.json 생성
 
-개선사항:
-  1. 오피넷 API 타임아웃 대비 자동 3회 재시도 (부구주유소·온양주유소 등 누락 방지)
-  2. 조폐공사 API 호출 시 브라우저 User-Agent 헤더 추가 (WAF 봇 차단 우회 시도)
-  3. GitHub Actions(해외 IP)에서 조폐공사 서버가 접속 차단할 경우,
-     저장소의 komsco_merchants.json(한국 IP에서 1회 수집)을 자동 폴백으로 사용해 분류
+한국조폐공사 localFranchisesV3/franchiseV3 실제 응답 필드 반영:
+  - bzmn_stts ("01": 계속사업자, "03": 폐업자)
+  - frcs_reg_se ("01": 신규, "02": 변경, "03": 해지)
+  - sale_base_excs_frcs_yn ("Y": 연매출 30억 초과 가맹점)
+  - ksic_cd ("477": 연료 소매업 등 3자리 코드), ksic_cd_nm
+  - frcs_nm, frcs_addr, frcs_rprs_telno, lat, lot
 """
 
 import json
@@ -90,18 +91,6 @@ def haversine_m(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     dl = math.radians(lng2 - lng1)
     a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
     return r * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
-
-
-def pick_field(row: Dict[str, Any], candidates: List[str], default: Any = "") -> Any:
-    for k in candidates:
-        if k in row and row[k] not in (None, ""):
-            return row[k]
-    norm_map = {re.sub(r"[^a-z0-9가-힣]", "", str(k).lower()): v for k, v in row.items()}
-    for k in candidates:
-        nk = re.sub(r"[^a-z0-9가-힣]", "", k.lower())
-        if nk in norm_map and norm_map[nk] not in (None, ""):
-            return norm_map[nk]
-    return default
 
 
 def opinet_get(url: str, params: Dict[str, Any], api_key: str, retries: int = 3) -> Dict[str, Any]:
@@ -199,135 +188,93 @@ def fetch_opinet_uljin_stations(api_key: str) -> Dict[str, Dict[str, Any]]:
     return uljin_only
 
 
-def extract_items_from_komsco(payload: Any) -> List[Dict[str, Any]]:
-    if isinstance(payload, list):
-        return payload
-    if not isinstance(payload, dict):
-        return []
-    for key in ("data", "items", "list", "content"):
-        val = payload.get(key)
-        if isinstance(val, list):
-            return val
-    resp = payload.get("response") or payload.get("body")
-    if isinstance(resp, dict):
-        body = resp.get("body", resp)
-        items = body.get("items")
-        if isinstance(items, list):
-            return items
-        if isinstance(items, dict) and isinstance(items.get("item"), list):
-            return items["item"]
-    return []
-
-
 def parse_gas_merchants(all_rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     gas_merchants: List[Dict[str, Any]] = []
     for row in all_rows:
-        name = str(pick_field(row, ["frcs_nm", "mrhst_nm", "mrhstNm", "frcsNm", "가맹점명"]))
-        induty = str(pick_field(row, ["ksic_nm", "ksicNm", "induty_nm", "표준산업분류코드명", "업종명"]))
-        ksic_cd = str(pick_field(row, ["ksic_cd", "ksicCd", "표준산업분류코드"]))
-        status = str(pick_field(row, ["bzm_stts_cd", "biz_stts_cd", "bizSttsCd", "bzm_stts_nm", "사업자상태코드", "사업자상태코드명"], "01"))
-
-        if "폐업" in status or status == "03":
+        # 폐업(03) 또는 가맹 해지(03) 제외
+        if str(row.get("bzmn_stts") or "") == "03":
+            continue
+        if str(row.get("frcs_reg_se") or "") == "03":
             continue
 
+        name = str(row.get("frcs_nm") or "").strip()
+        ksic_cd = str(row.get("ksic_cd") or "").strip()
+        ksic_nm = str(row.get("ksic_cd_nm") or "").strip()
+
         is_gas = (
-            ksic_cd.startswith("4771")
-            or any(k in name or k in induty for k in ("주유소", "충전소", "주유", "연료", "석유", "오일"))
+            ksic_cd.startswith("477")
+            or any(k in name or k in ksic_nm for k in ("주유소", "충전소", "주유", "석유", "오일"))
         )
         if not is_gas:
             continue
 
-        lat_raw = pick_field(row, ["lat", "frcs_lat", "위도"], 0)
-        lng_raw = pick_field(row, ["lot", "lon", "lng", "frcs_lot", "경도"], 0)
+        over_3b = str(row.get("sale_base_excs_frcs_yn") or "").upper() == "Y"
         try:
-            m_lat = float(lat_raw or 0)
-            m_lng = float(lng_raw or 0)
+            m_lat = float(row.get("lat") or 0)
+            m_lng = float(row.get("lot") or 0)
         except ValueError:
             m_lat, m_lng = 0.0, 0.0
 
         gas_merchants.append({
             "name": name,
-            "tel": normalize_phone(pick_field(row, ["frcs_rprs_telno", "mrhst_telno", "mrhstTelno", "telno", "가맹점대표전화번호"])),
-            "addr": str(pick_field(row, ["frcs_addr", "mrhst_addr", "mrhstAddr", "가맹점주소"])),
+            "tel": normalize_phone(row.get("frcs_rprs_telno")),
+            "addr": str(row.get("frcs_addr") or "").strip(),
             "lat": m_lat,
             "lng": m_lng,
+            "over3b": over_3b,
+            "crtr_ymd": str(row.get("crtr_ymd") or ""),
         })
     return gas_merchants
 
 
 def fetch_komsco_uljin_gas_merchants(api_key: str) -> Tuple[List[Dict[str, Any]], bool, str]:
-    custom_url = os.environ.get("KOMSCO_API_URL", "").strip()
-    url = custom_url or "https://apis.data.go.kr/B190001/localFranchisesV3/franchiseV3"
-    param_variants = [
-        {
-            "serviceKey": api_key,
-            "page": 1,
-            "perPage": 1000,
-            "cond[usage_rgn_cd::EQ]": ULJIN_AREA_CODE,
-            "type": "JSON",
-        },
-        {
-            "serviceKey": api_key,
-            "page": 1,
-            "perPage": 1000,
-            "cond[usage_rgn_cd::EQ]": ULJIN_AREA_CODE,
-            "returnType": "JSON",
-        },
-    ]
-
-    active_variant = None
+    url = os.environ.get("KOMSCO_API_URL", "").strip() or (
+        "https://apis.data.go.kr/B190001/localFranchisesV3/franchiseV3"
+    )
     all_rows: List[Dict[str, Any]] = []
     geo_blocked = False
 
-    for idx, variant in enumerate(param_variants, 1):
+    for page in range(1, 15):
+        params = {
+            "serviceKey": api_key,
+            "page": page,
+            "perPage": 1000,
+            "cond[usage_rgn_cd::EQ]": ULJIN_AREA_CODE,
+            "type": "JSON",
+        }
         try:
-            r = requests.get(url, params=variant, headers=BROWSER_HEADERS, timeout=20)
+            r = requests.get(url, params=params, headers=BROWSER_HEADERS, timeout=20)
             r.encoding = "utf-8"
-            preview = r.text[:220].replace("\n", " ")
-            print(f"[DEBUG] 조폐공사 시도 (패턴 {idx}) -> HTTP {r.status_code} | {preview}")
             if "접근이 불가능한 페이지" in r.text:
                 geo_blocked = True
                 break
             if r.status_code != 200:
-                continue
+                print(f"[WARN] 조폐공사 HTTP {r.status_code} (page={page})")
+                break
             parsed = r.json()
-            rows = extract_items_from_komsco(parsed)
-            if rows:
-                active_variant = variant
-                all_rows.extend(rows)
-                print(f"[INFO] 조폐공사 API 연결 성공! 1페이지 {len(rows)}건")
+            rows = parsed.get("data", [])
+            if not rows:
+                break
+            all_rows.extend(rows)
+            print(f"[INFO] 조폐공사 페이지 {page}: {len(rows)}건 (누적 {len(all_rows)}/{parsed.get('matchCount', '?')})")
+            if len(rows) < 1000:
                 break
         except Exception as exc:
-            print(f"[DEBUG] 조폐공사 시도 예외 (패턴 {idx}): {exc}")
+            print(f"[WARN] 조폐공사 페이지 {page} 예외: {exc}")
+            break
+        time.sleep(0.15)
 
-    if active_variant:
-        for page in range(2, 16):
-            try:
-                p = {**active_variant, "page": page}
-                r = requests.get(url, params=p, headers=BROWSER_HEADERS, timeout=20)
-                if r.status_code != 200:
-                    break
-                rows = extract_items_from_komsco(r.json())
-                if not rows:
-                    break
-                all_rows.extend(rows)
-                if len(rows) < 1000:
-                    break
-            except Exception:
-                break
-            time.sleep(0.15)
-
+    if all_rows:
         gas_merchants = parse_gas_merchants(all_rows)
         Path("komsco_merchants.json").write_text(
             json.dumps(gas_merchants, ensure_ascii=False, indent=2), encoding="utf-8"
         )
-        print(f"[INFO] 조폐공사 울진군 주유소 가맹점 {len(gas_merchants)}곳 수집 및 캐시 저장 완료")
+        print(f"[INFO] 조폐공사 울진군 주유소 가맹점 {len(gas_merchants)}곳 추출 완료")
         return gas_merchants, True, "live"
 
     if geo_blocked:
-        print("[WARN] 조폐공사 서버가 GitHub 해외 IP 접속을 차단('접근이 불가능한 페이지입니다')했습니다.")
+        print("[WARN] 조폐공사 서버가 해외 IP 접속을 차단했습니다. 로컬 캐시(komsco_merchants.json)를 확인합니다.")
 
-    # 한국 IP에서 미리 저장해 둔 komsco_merchants.json 폴백 사용
     cache_path = Path("komsco_merchants.json")
     if cache_path.exists():
         try:
@@ -341,20 +288,20 @@ def fetch_komsco_uljin_gas_merchants(api_key: str) -> Tuple[List[Dict[str, Any]]
     return [], False, "none"
 
 
-def is_matched_merchant(station: Dict[str, Any], merchants: List[Dict[str, Any]]) -> bool:
+def find_matched_merchant(station: Dict[str, Any], merchants: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     st_tel = normalize_phone(station.get("tel"))
     st_name = normalize_name(station.get("name"))
     st_lat, st_lng = station["lat"], station["lng"]
 
     for m in merchants:
         if st_tel and m.get("tel") and st_tel == m["tel"]:
-            return True
+            return m
         if m.get("lat") and m.get("lng") and haversine_m(st_lat, st_lng, m["lat"], m["lng"]) <= 150:
-            return True
+            return m
         m_name = normalize_name(m.get("name"))
         if st_name and m_name and (st_name in m_name or m_name in st_name):
-            return True
-    return False
+            return m
+    return None
 
 
 def load_overrides() -> Dict[str, Dict[str, Any]]:
@@ -396,10 +343,17 @@ def main() -> None:
             st["diesel"] = st["gasoline"]
 
         if komsco_ok:
-            matched = is_matched_merchant(st, merchants)
-            card_status = "eligible" if matched else "over3b"
+            matched = find_matched_merchant(st, merchants)
             src_label = "조폐공사 실시간" if komsco_src == "live" else "조폐공사 가맹점 DB"
-            note = f"{src_label} 확인 (30억 이하)" if matched else f"{src_label} 미등재 (30억 초과 추정)"
+            if matched and not matched.get("over3b"):
+                card_status = "eligible"
+                note = f"{src_label} 가맹 확인 (30억 이하)"
+            elif matched and matched.get("over3b"):
+                card_status = "over3b"
+                note = f"{src_label} 매출기준 초과(30억 초과)"
+            else:
+                card_status = "over3b"
+                note = f"{src_label} 미등재/해지 (30억 초과 추정)"
         else:
             card_status = "unverified"
             note = "가맹점 API 미연동 (현장 확인 필요)"
