@@ -228,7 +228,7 @@
               <option value="uljin_center">울진읍 중심 (울진군청 인근)</option>
               <option value="custom" disabled>지도 클릭 / GPS 직접 지정</option>
             </select>
-            <p id="originCoordsText" class="mt-1.5 truncate text-[11px] text-slate-500">지도에서 클릭해도 출발지가 바뀝니다.</p>
+            <p id="originCoordsText" class="mt-1.5 truncate text-[11px] text-slate-500">지도에서 같은 곳을 두 번 터치해도 출발지가 바뀝니다.</p>
           </section>
 
           <!-- 2. 주유 조건 -->
@@ -412,6 +412,9 @@
     let mapOverlays = [];
     let activeInfoOverlay = null;
     let routePolyline = null;
+    let pendingOriginOverlay = null;
+    let pendingOriginTap = null;
+    let pendingOriginTimer = null;
     let toastTimer = null;
     let tabCollapseTimer = null;
 
@@ -816,8 +819,20 @@
           });
           kakaoMap.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);
 
-          kakao.maps.event.addListener(kakaoMap, 'click', mouseEvent => {
-            const latlng = mouseEvent.latLng;
+          const clearPendingOrigin = () => {
+            if (pendingOriginTimer) {
+              clearTimeout(pendingOriginTimer);
+              pendingOriginTimer = null;
+            }
+            if (pendingOriginOverlay) {
+              pendingOriginOverlay.setMap(null);
+              pendingOriginOverlay = null;
+            }
+            pendingOriginTap = null;
+          };
+
+          const commitOriginLatLng = latlng => {
+            clearPendingOrigin();
             state.originKey = 'custom';
             state.origin = {
               lat: Number(latlng.getLat().toFixed(5)),
@@ -828,7 +843,50 @@
             renderAll(false);
             saveState();
             fetchOsrmRoadTable();
-            showToast('출발 위치가 지도 클릭 지점으로 변경되었습니다.');
+            showToast('출발 위치가 변경되었습니다.');
+          };
+
+          kakao.maps.event.addListener(kakaoMap, 'dragstart', clearPendingOrigin);
+
+          kakao.maps.event.addListener(kakaoMap, 'click', mouseEvent => {
+            const latlng = mouseEvent.latLng;
+            const now = Date.now();
+            const proj = kakaoMap.getProjection();
+
+            if (pendingOriginTap && (now - pendingOriginTap.time) <= 4000) {
+              const p1 = proj.containerPointFromCoords(pendingOriginTap.latlng);
+              const p2 = proj.containerPointFromCoords(latlng);
+              const distPx = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+              if (distPx <= 48) {
+                commitOriginLatLng(latlng);
+                return;
+              }
+            }
+
+            clearPendingOrigin();
+            pendingOriginTap = { latlng, time: now };
+
+            const pin = document.createElement('button');
+            pin.type = 'button';
+            pin.className = 'k-pin';
+            pin.style.background = '#d97706';
+            pin.style.cursor = 'pointer';
+            pin.textContent = '한 번 더 터치 → 출발지';
+            pin.addEventListener('click', ev => {
+              ev.stopPropagation();
+              commitOriginLatLng(latlng);
+            });
+
+            pendingOriginOverlay = new kakao.maps.CustomOverlay({
+              position: latlng,
+              content: pin,
+              yAnchor: 1.25,
+              zIndex: 45
+            });
+            pendingOriginOverlay.setMap(kakaoMap);
+
+            pendingOriginTimer = setTimeout(clearPendingOrigin, 4000);
+            showToast('출발지를 바꾸려면 같은 곳을 한 번 더 터치하세요.');
           });
 
           kakaoReady = true;
@@ -852,6 +910,15 @@
         routePolyline.setMap(null);
         routePolyline = null;
       }
+      if (pendingOriginTimer) {
+        clearTimeout(pendingOriginTimer);
+        pendingOriginTimer = null;
+      }
+      if (pendingOriginOverlay) {
+        pendingOriginOverlay.setMap(null);
+        pendingOriginOverlay = null;
+      }
+      pendingOriginTap = null;
     }
 
     function showStationPopup(station) {
