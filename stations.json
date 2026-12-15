@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-14 18:53 KST",
+  "updatedAt": "2026-12-15 13:46 KST",
   "region": "경상북도 울진군",
   "areaCode": "47930",
   "komscoSynced": true,
@@ -12,7 +12,7 @@
     "roadKeyCount": 33,
     "gasNameCount": 23,
     "merchantCount": 52,
-    "updatedAt": "2026-12-14 18:53 KST",
+    "updatedAt": "2026-12-15 13:46 KST",
     "matchedCount": 10,
     "matchedStations": [
       "영덕울진축산농협 주유소",
@@ -30,6 +30,23 @@
   "stationCount": 24,
   "eligibleCount": 12,
   "stations": [
+    {
+      "id": "A0024861",
+      "name": "(주)서광충전소/주유소",
+      "brand": "S-OIL",
+      "address": "경북 울진군 후포면 동해대로 323",
+      "tel": "054-788-8000",
+      "lat": 36.66956,
+      "lng": 129.43553,
+      "gasoline": 1798,
+      "diesel": 1768,
+      "tags": [
+        "세차",
+        "편의점"
+      ],
+      "cardStatus": "eligible",
+      "note": "조폐공사 가맹점 DB 가맹 확인 (30억 이하)"
+    },
     {
       "id": "A0033590",
       "name": "영덕울진축산농협 주유소",
@@ -71,7 +88,7 @@
       "lat": 36.95102,
       "lng": 129.3941,
       "gasoline": 1813,
-      "diesel": 1863,
+      "diesel": 1803,
       "tags": [
         "세차"
       ],
@@ -143,23 +160,6 @@
       "note": "조폐공사 가맹점 DB 가맹 확인 (30억 이하)"
     },
     {
-      "id": "A0024861",
-      "name": "(주)서광충전소/주유소",
-      "brand": "S-OIL",
-      "address": "경북 울진군 후포면 동해대로 323",
-      "tel": "054-788-8000",
-      "lat": 36.66956,
-      "lng": 129.43553,
-      "gasoline": 1838,
-      "diesel": 1798,
-      "tags": [
-        "세차",
-        "편의점"
-      ],
-      "cardStatus": "eligible",
-      "note": "조폐공사 가맹점 DB 가맹 확인 (30억 이하)"
-    },
-    {
       "id": "A0024786",
       "name": "부구주유소",
       "brand": "GS칼텍스",
@@ -208,22 +208,6 @@
       "note": "울진군청 30억 초과 공식 PDF 등재 (주소 일치(울진북로684))"
     },
     {
-      "id": "A0024853",
-      "name": "우리주유소",
-      "brand": "S-OIL",
-      "address": "경북 울진군 울진읍 동해대로 4191",
-      "tel": "054-783-0707",
-      "lat": 36.98297,
-      "lng": 129.4052,
-      "gasoline": 1873,
-      "diesel": 1863,
-      "tags": [
-        "세차"
-      ],
-      "cardStatus": "eligible",
-      "note": "조폐공사 가맹점 DB 가맹 확인 (30억 이하)"
-    },
-    {
       "id": "A0023864",
       "name": "울진사랑주유소",
       "brand": "S-OIL",
@@ -238,6 +222,22 @@
       ],
       "cardStatus": "eligible",
       "note": "사용자 확인: 울진사랑카드 적립 가능"
+    },
+    {
+      "id": "A0024853",
+      "name": "우리주유소",
+      "brand": "S-OIL",
+      "address": "경북 울진군 울진읍 동해대로 4191",
+      "tel": "054-783-0707",
+      "lat": 36.98297,
+      "lng": 129.4052,
+      "gasoline": 1873,
+      "diesel": 1863,
+      "tags": [
+        "세차"
+      ],
+      "cardStatus": "eligible",
+      "note": "조폐공사 가맹점 DB 가맹 확인 (30억 이하)"
     },
     {
       "id": "A0024816",
@@ -385,22 +385,6 @@
       "note": "조폐공사 가맹점 DB 가맹 확인 (30억 이하)"
     },
     {
-      "id": "A0024801",
-      "name": "울진고속주유소",
-      "brand": "SK에너지",
-      "address": "경북 울진군 죽변면 동해대로 5071",
-      "tel": "054-782-2803",
-      "lat": 37.06016,
-      "lng": 129.4043,
-      "gasoline": 1915,
-      "diesel": 1895,
-      "tags": [
-        "세차"
-      ],
-      "cardStatus": "eligible",
-      "note": "조폐공사 가맹점 DB 가맹 확인 (30억 이하)"
-    },
-    {
       "id": "A0024797",
       "name": "영동주유소",
       "brand": "SK에너지",
@@ -412,6 +396,22 @@
       "diesel": 1905,
       "tags": [
         "일반"
+      ],
+      "cardStatus": "eligible",
+      "note": "조폐공사 가맹점 DB 가맹 확인 (30억 이하)"
+    },
+    {
+      "id": "A0024801",
+      "name": "울진고속주유소",
+      "brand": "SK에너지",
+      "address": "경북 울진군 죽변면 동해대로 5071",
+      "tel": "054-782-2803",
+      "lat": 37.06016,
+      "lng": 129.4043,
+      "gasoline": 1915,
+      "diesel": 1895,
+      "tags": [
+        "세차"
       ],
       "cardStatus": "eligible",
       "note": "조폐공사 가맹점 DB 가맹 확인 (30억 이하)"
